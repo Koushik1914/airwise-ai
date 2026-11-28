@@ -37,7 +37,7 @@ class AirQualityData(BaseModel):
     dominant_pollutant: str | None = None
     overall_aqi: int | None = None
     overall_category: str | None = None
-    data_source: str = "Google Air Quality API"
+    data_source: str = "Open-Meteo Air Quality API (CAMS modeled estimate)"
     is_estimate: bool = True
 
 
@@ -53,7 +53,7 @@ class AirQualityForecast(BaseModel):
     latitude: float
     longitude: float
     forecast_hours: list[ForecastHour]
-    data_source: str = "Google Air Quality API"
+    data_source: str = "Open-Meteo Air Quality API (CAMS modeled estimate)"
 
 
 class AirQualityHistory(BaseModel):
@@ -61,6 +61,6 @@ class AirQualityHistory(BaseModel):
     latitude: float
     longitude: float
     hours: list[ForecastHour]
-    data_source: str = "Google Air Quality API"
+    data_source: str = "Open-Meteo Air Quality API (CAMS modeled estimate)"
     available: bool = True
     limitation_note: str | None = None

@@ -13,7 +13,7 @@ export default function AboutPage() {
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground leading-relaxed">
           <p>
-            <strong className="text-foreground">AirWise AI</strong> (&ldquo;Breathe Smarter. Live Cleaner.&rdquo;) helps urban families and communities navigate severe winter smog and urban air pollution using live Google environmental data, deterministic impact calculations, and personalized Google Gemini recommendations.
+            <strong className="text-foreground">AirWise AI</strong> (&ldquo;Breathe Smarter. Live Cleaner.&rdquo;) helps urban families and communities navigate severe winter smog and urban air pollution using live environmental intelligence, deterministic impact calculations, and personalized Google Gemini recommendations.
           </p>
         </CardContent>
       </Card>
@@ -23,18 +23,18 @@ export default function AboutPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Database className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-              Environmental Data &amp; AQI Standards
+              Environmental Data, Maps &amp; AQI Standards
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground space-y-2 leading-relaxed">
             <p>
-              Real-time pollutant levels, hourly forecasts, and heatmap tiles are retrieved from the <strong>Google Maps Platform Air Quality API</strong> and <strong>Google Geocoding API</strong>.
+              Real-time pollutant levels (PM2.5, PM10, NO2, O3, CO, SO2), 24-hour historical trends, hourly forecasts, and city search are powered by the <strong>Open-Meteo Air Quality &amp; Geocoding APIs</strong> (Copernicus CAMS atmospheric models), with interactive maps rendered using <strong>Leaflet &amp; OpenStreetMap</strong>.
             </p>
             <p>
-              When available for a location in India, AirWise AI displays the <strong>Indian CPCB AQI</strong> (<code className="text-foreground">ind_cpcb</code>) and clearly distinguishes it from Google&apos;s <strong>Universal AQI</strong> (<code className="text-foreground">uaqi</code>) without ever mixing scales.
+              AirWise AI reports both <strong>US AQI (EPA)</strong> (<code className="text-foreground">us_aqi</code>) and <strong>European AQI</strong> (<code className="text-foreground">european_aqi</code>) clearly labeled without mixing standards.
             </p>
             <p>
-              All gridded API readings are explicitly labeled as <strong>modeled estimates</strong>, not direct physical monitoring-station measurements.
+              All gridded atmospheric model outputs are explicitly labeled as <strong>modeled estimates</strong>, not direct physical monitoring-station measurements.
             </p>
           </CardContent>
         </Card>
@@ -48,7 +48,7 @@ export default function AboutPage() {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground space-y-2 leading-relaxed">
             <p>
-              At runtime, AirWise AI uses the official <strong>Google GenAI Python SDK</strong> (<code className="text-foreground">google-genai</code>) with <strong>Gemini 2.0 Flash</strong> for context-grounded chat, daily routine generation, indoor tips, community plans, impact explanations, and multilingual output (English, Hindi, Telugu, Tamil).
+              At runtime, AirWise AI uses the official <strong>Google GenAI Python SDK</strong> (<code className="text-foreground">google-genai</code>) with <strong>Gemini 3.1 Flash-Lite</strong> exclusively for context-grounded chat, daily routine generation, indoor tips, community plans, impact explanations, and multilingual output (English, Hindi, Telugu, Tamil).
             </p>
             <p>
               Numerical CO2e values are always computed deterministically in Python using <strong>UK DEFRA 2024</strong>, <strong>UITP 2023</strong>, <strong>IPCC AR6</strong>, and <strong>USDA</strong> emission/sequestration factors—Gemini never invents pollutant readings or emission factors.

@@ -197,25 +197,9 @@ async def test_reverse_geocode_and_cache_ops() -> None:
     cache_module.delete("k1")
     assert cache_module.get("k1") is None
 
-    mock_resp = MagicMock()
-    mock_resp.json.return_value = {
-        "status": "OK",
-        "results": [
-            {
-                "place_id": "p1",
-                "formatted_address": "New Delhi, Delhi, India",
-                "address_components": [{"long_name": "New Delhi", "types": ["locality"]}],
-            }
-        ],
-    }
-    mock_resp.raise_for_status.return_value = None
-    mock_client = AsyncMock()
-    mock_client.__aenter__.return_value = mock_client
-    mock_client.get.return_value = mock_resp
-
-    with patch("app.services.geocoding.httpx.AsyncClient", return_value=mock_client):
-        res = await geocoding.reverse_geocode(28.61, 77.20, "fake-key")
-    assert res["name"] == "New Delhi"
+    res = await geocoding.reverse_geocode(28.61, 77.20)
+    assert res["name"] == "Selected Location (28.61, 77.20)"
+    assert res["latitude"] == 28.61
 
 
 def test_community_endpoint_integration() -> None:

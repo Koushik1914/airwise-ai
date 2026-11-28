@@ -20,6 +20,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('recharts')) return 'charts'
+          if (id.includes('leaflet')) return 'maps'
           if (id.includes('node_modules')) return 'vendor'
         },
       },

@@ -64,14 +64,18 @@ export default function DashboardPage() {
   }, [gpsLoc, gpsName, setSelectedLocation])
 
   const primaryIndex =
+    data?.indexes.find((i) => i.code === 'us_aqi') ||
     data?.indexes.find((i) => i.code === 'ind_cpcb') ||
-    data?.indexes.find((i) => i.code === 'uaqi') ||
+    data?.indexes.find((i) => i.code === 'european_aqi') ||
     data?.indexes[0]
 
   const bestForecastHour = forecast?.forecast_hours
     .map((h) => ({
       time: h.date_time,
-      aqi: (h.indexes.find((i) => i.code === 'ind_cpcb') || h.indexes[0])?.aqi ?? null,
+      aqi:
+        (h.indexes.find((i) => i.code === 'us_aqi') ||
+          h.indexes.find((i) => i.code === 'ind_cpcb') ||
+          h.indexes[0])?.aqi ?? null,
     }))
     .filter((h) => h.aqi != null)
     .sort((a, b) => (a.aqi ?? 999) - (b.aqi ?? 999))[0]

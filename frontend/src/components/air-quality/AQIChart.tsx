@@ -18,8 +18,9 @@ interface AQIChartProps {
 export default function AQIChart({ hours, title, emptyMessage = 'Chart data is currently unavailable.' }: AQIChartProps) {
   const chartData = hours.map((h) => {
     const primary =
+      h.indexes.find((i) => i.code === 'us_aqi') ||
       h.indexes.find((i) => i.code === 'ind_cpcb') ||
-      h.indexes.find((i) => i.code === 'uaqi') ||
+      h.indexes.find((i) => i.code === 'european_aqi') ||
       h.indexes[0]
     const pm25 = h.pollutants.find((p) => p.code.toLowerCase() === 'pm25')?.concentration ?? null
     const date = new Date(h.date_time)

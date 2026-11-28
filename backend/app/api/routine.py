@@ -1,4 +1,5 @@
 """Daily routine generation endpoint."""
+
 from __future__ import annotations
 
 import logging
@@ -44,9 +45,7 @@ async def generate_routine(request: Request, body: RoutineRequest) -> DailyRouti
         logger.warning("Air quality unavailable during routine generation: %s", exc)
 
     try:
-        forecast = await aq_service.get_forecast(
-            lat, lon, settings.GOOGLE_MAPS_API_KEY, hours=body.forecast_hours
-        )
+        forecast = await aq_service.get_forecast(lat, lon, settings.GOOGLE_MAPS_API_KEY, hours=body.forecast_hours)
         forecast_dict = forecast.model_dump()
     except RuntimeError as exc:
         logger.warning("Forecast unavailable during routine generation: %s", exc)

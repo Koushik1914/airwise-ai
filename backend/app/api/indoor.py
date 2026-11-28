@@ -1,4 +1,5 @@
 """Indoor air quality recommendations endpoint."""
+
 from __future__ import annotations
 
 import logging
@@ -25,9 +26,7 @@ class IndoorRequest(BaseModel):
 
 
 @router.post("/recommendations", response_model=list[IndoorRecommendation])
-async def get_indoor_recommendations(
-    request: Request, body: IndoorRequest
-) -> list[IndoorRecommendation]:
+async def get_indoor_recommendations(request: Request, body: IndoorRequest) -> list[IndoorRecommendation]:
     """Get indoor air quality improvement recommendations."""
     lat, lon = validate_coordinates(body.latitude, body.longitude)
 

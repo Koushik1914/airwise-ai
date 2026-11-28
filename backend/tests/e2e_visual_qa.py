@@ -2,6 +2,7 @@
 Automated Playwright E2E & Visual QA Script for AirWise AI.
 Uses installed Chrome via channel='chrome' against local dev/preview servers.
 """
+
 from __future__ import annotations
 
 import os
@@ -15,9 +16,7 @@ SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def check_no_horizontal_overflow(page, label: str) -> None:
-    overflow = page.evaluate(
-        "() => document.documentElement.scrollWidth > document.documentElement.clientWidth"
-    )
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth")
     if overflow:
         sw = page.evaluate("() => document.documentElement.scrollWidth")
         cw = page.evaluate("() => document.documentElement.clientWidth")
@@ -35,9 +34,7 @@ def run_e2e() -> None:
 
         page.on(
             "console",
-            lambda msg: console_errors.append(f"{msg.type}: {msg.text}")
-            if msg.type == "error"
-            else None,
+            lambda msg: console_errors.append(f"{msg.type}: {msg.text}") if msg.type == "error" else None,
         )
 
         # 1. Landing Page
@@ -47,17 +44,18 @@ def run_e2e() -> None:
         page.screenshot(path=str(SCREENSHOT_DIR / "01-landing.jpg"), type="jpeg", quality=82)
         results.append("PASS: Landing page rendered")
 
-        # 2. Dashboard
+        # 2. Dashboard (live Open-Meteo Air Quality)
         page.goto(f"{BASE_URL}/dashboard", wait_until="networkidle")
-        page.wait_for_timeout(1500)
+        page.wait_for_selector("text=Pollutant Concentrations", timeout=15000)
+        page.wait_for_timeout(800)
         check_no_horizontal_overflow(page, "Dashboard (desktop)")
         page.screenshot(path=str(SCREENSHOT_DIR / "02-dashboard.jpg"), type="jpeg", quality=82)
-        results.append("PASS: Dashboard rendered (graceful API state)")
+        results.append("PASS: Dashboard rendered live Open-Meteo AQI + charts")
 
         # 3. Gemini AI Assistant (live Gemini call)
         page.goto(f"{BASE_URL}/assistant", wait_until="networkidle")
         page.get_by_role("button", name="Is it advisable to exercise outdoors this evening?").click()
-        page.wait_for_timeout(4500)
+        page.wait_for_timeout(5000)
         check_no_horizontal_overflow(page, "Assistant (desktop)")
         page.screenshot(path=str(SCREENSHOT_DIR / "03-assistant.jpg"), type="jpeg", quality=82)
         results.append("PASS: Gemini Assistant live interaction")
@@ -65,7 +63,8 @@ def run_e2e() -> None:
         # 4. Daily Routine Planner
         page.goto(f"{BASE_URL}/routine", wait_until="networkidle")
         page.get_by_role("button", name="Generate Daily Routine").click()
-        page.wait_for_timeout(3500)
+        page.wait_for_selector("text=Overall Daily Guidance", timeout=20000)
+        page.wait_for_timeout(500)
         check_no_horizontal_overflow(page, "Routine Planner (desktop)")
         page.screenshot(path=str(SCREENSHOT_DIR / "04-routine.jpg"), type="jpeg", quality=82)
         results.append("PASS: Daily Routine Planner rendered")

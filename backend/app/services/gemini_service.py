@@ -262,7 +262,11 @@ async def generate_daily_routine(
                     {
                         "time": h.get("date_time", ""),
                         "aqi": next(
-                            (idx.get("aqi") for idx in h.get("indexes", []) if idx.get("code") in {"ind_cpcb", "uaqi"}),
+                            (
+                                idx.get("aqi")
+                                for idx in h.get("indexes", [])
+                                if idx.get("code") in {"ind_cpcb", "us_aqi", "uaqi", "european_aqi"}
+                            ),
                             None,
                         ),
                     }
@@ -395,8 +399,7 @@ async def generate_indoor_recommendations(
             category="low_cost",
             title="Use kitchen exhaust ventilation while cooking",
             description=(
-                "Cooking releases fine PM2.5 and NO2; running exhaust fans and covering pots "
-                "reduces indoor buildup."
+                "Cooking releases fine PM2.5 and NO2; running exhaust fans and covering pots " "reduces indoor buildup."
             ),
             implementation_steps=[
                 "Turn on kitchen exhaust fan before igniting the stove.",
@@ -475,8 +478,7 @@ async def generate_community_actions(
             category=RecommendationCategory.COMMUNITY,
             priority=Priority.HIGH,
             recommendation=(
-                "Establish a no-idling drop-off rule and coordinate shared commutes "
-                "among neighbours or colleagues."
+                "Establish a no-idling drop-off rule and coordinate shared commutes " "among neighbours or colleagues."
             ),
             explanation="Idling vehicles emit concentrated NO2 and PM2.5 near entrances and play areas.",
             supporting_data="Grounded in urban traffic emission guidance",

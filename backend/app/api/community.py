@@ -1,4 +1,5 @@
 """Community recommendations endpoint."""
+
 from __future__ import annotations
 
 import logging
@@ -26,9 +27,7 @@ class CommunityRequest(BaseModel):
 
 
 @router.post("/recommendations", response_model=list[Recommendation])
-async def get_community_recommendations(
-    request: Request, body: CommunityRequest
-) -> list[Recommendation]:
+async def get_community_recommendations(request: Request, body: CommunityRequest) -> list[Recommendation]:
     """Get community-level air quality improvement recommendations."""
     lat, lon = validate_coordinates(body.latitude, body.longitude)
     community_type = sanitize_query(body.community_type, max_len=50)

@@ -22,7 +22,7 @@ const FEATURES = [
     to: '/dashboard',
     icon: Wind,
     title: 'Real-Time AQI Intelligence',
-    desc: 'Live Indian CPCB & Universal AQI metrics, pollutant breakdowns (PM2.5, PM10, NO2, O3), and 24-hour hourly forecasts.',
+    desc: 'Live US AQI & European AQI metrics, pollutant breakdowns (PM2.5, PM10, NO2, O3, CO, SO2), 24h history, and hourly forecasts.',
   },
   {
     to: '/assistant',
@@ -52,17 +52,17 @@ const FEATURES = [
     to: '/map',
     icon: Map,
     title: 'Interactive Pollution Map',
-    desc: 'Google Maps visualization with Air Quality heatmap layers, AQI legends, and accessible text summaries.',
+    desc: 'Leaflet + OpenStreetMap visualization with live AQI markers, severity radius, and accessible text summaries.',
   },
 ]
 
 const AQI_SCALE = [
-  { range: '0 – 50', label: 'Good', color: 'bg-green-500', note: 'Minimal impact' },
-  { range: '51 – 100', label: 'Satisfactory', color: 'bg-lime-500', note: 'Minor breathing discomfort to sensitive people' },
-  { range: '101 – 200', label: 'Moderate', color: 'bg-yellow-500', note: 'Discomfort to asthma, heart & lung conditions' },
-  { range: '201 – 300', label: 'Poor', color: 'bg-orange-500', note: 'Breathing discomfort on prolonged exposure' },
-  { range: '301 – 400', label: 'Very Poor', color: 'bg-red-500', note: 'Respiratory illness on prolonged exposure' },
-  { range: '401 – 500+', label: 'Severe', color: 'bg-purple-700', note: 'Affects healthy people; serious impact on sensitive groups' },
+  { range: '0 – 50', label: 'Good', color: 'bg-green-500', note: 'Minimal or no air pollution risk' },
+  { range: '51 – 100', label: 'Moderate', color: 'bg-yellow-500', note: 'Acceptable; unusually sensitive individuals should monitor' },
+  { range: '101 – 150', label: 'Unhealthy for Sensitive Groups', color: 'bg-orange-500', note: 'Children, elderly & respiratory conditions may feel effects' },
+  { range: '151 – 200', label: 'Unhealthy', color: 'bg-red-500', note: 'Everyone may begin to experience health effects' },
+  { range: '201 – 300', label: 'Very Unhealthy', color: 'bg-purple-600', note: 'Health alert: increased risk of respiratory effects' },
+  { range: '301 – 500+', label: 'Hazardous', color: 'bg-rose-900', note: 'Emergency conditions; avoid outdoor exertion' },
 ]
 
 export default function LandingPage() {
@@ -72,12 +72,11 @@ export default function LandingPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-12">
-      {/* Hero */}
       <section className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-50 via-teal-50/60 to-background dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-background p-6 sm:p-10">
         <div className="max-w-3xl space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 dark:bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Powered by Google Gemini &amp; Google Maps Air Quality API</span>
+            <span>Powered by Google Gemini &amp; Open-Meteo Environmental Intelligence</span>
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
@@ -126,7 +125,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Core Modules */}
       <section aria-labelledby="features-heading" className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 id="features-heading" className="text-xl font-bold text-foreground flex items-center gap-2">
@@ -155,10 +153,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CPCB AQI Scale Explainer */}
       <section aria-labelledby="scale-heading" className="space-y-4">
         <h3 id="scale-heading" className="text-lg font-bold text-foreground">
-          Indian CPCB Air Quality Index (AQI) Severity Guide
+          US EPA Air Quality Index (AQI) Severity Guide
         </h3>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {AQI_SCALE.map((band) => (
