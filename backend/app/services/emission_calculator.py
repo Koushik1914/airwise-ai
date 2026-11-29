@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from app.schemas.impact import EmissionResult, ImpactCalculationRequest, ImpactCalculationResult
 from app.schemas.user import TransportMode
+
+
+class _FactorEntry(TypedDict):
+    factor: int
+    source: str
+
 
 # ---------------------------------------------------------------------------
 # Emission factors (g CO2e per vehicle-km)
 # Sources: DEFRA 2024, IPCC AR6, UITP 2023, India MoPNG
 # ---------------------------------------------------------------------------
-EMISSION_FACTORS: dict[str, dict[str, object]] = {
+EMISSION_FACTORS: dict[str, _FactorEntry] = {
     "petrol_car": {
         "factor": 192,
         "source": "DEFRA 2024: Average petrol car",
@@ -76,7 +84,7 @@ def _get_factor(mode: TransportMode | str) -> tuple[float, str]:
     if key not in EMISSION_FACTORS:
         raise ValueError(f"Unknown transport mode: {key!r}")
     entry = EMISSION_FACTORS[key]
-    return float(entry["factor"]), str(entry["source"])  # type: ignore[arg-type]
+    return float(entry["factor"]), entry["source"]
 
 
 def calculate_emissions(
@@ -137,7 +145,7 @@ def calculate_impact(request: ImpactCalculationRequest) -> ImpactCalculationResu
     equivalent_trees = round(max(0.0, annual_savings) / _KG_CO2_PER_TREE_PER_YEAR, 2)
 
     assumptions = [
-        f"Daily one-way distance: {request.daily_distance_km} km",
+        f"Daily commute distance: {request.daily_distance_km} km",
         f"Travel days per month: {request.travel_days_per_month}",
         f"Vehicle occupancy: {request.vehicle_occupancy} person(s)",
         f"Current mode emission factor: {current.emission_factor_g_per_km} g CO2e/km",

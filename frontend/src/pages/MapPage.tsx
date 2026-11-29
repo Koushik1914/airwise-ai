@@ -10,6 +10,7 @@ import LocationSearch from '@/components/location/LocationSearch'
 import AQIBadge from '@/components/air-quality/AQIBadge'
 import { useApp } from '@/hooks/useApp'
 import { useAirQuality } from '@/hooks/useAirQuality'
+import { AQI_LEVELS } from '@/lib/aqi'
 import { DEFAULT_LOCATION } from '@/lib/constants'
 import { getAQICategory } from '@/lib/utils'
 
@@ -183,25 +184,14 @@ export default function MapPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1.5 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-green-500" /> Good (0–50)
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-yellow-500" /> Moderate (51–100)
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-orange-500" /> Unhealthy for Sensitive Groups
-                (101–150)
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-red-500" /> Unhealthy (151–200)
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-purple-600" /> Very Unhealthy (201–300)
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-rose-900" /> Hazardous (301+)
-              </div>
+              {AQI_LEVELS.map((band) => (
+                <div key={band.range} className="flex items-center gap-2">
+                  <span className={`w-3 h-3 rounded ${band.swatchClass}`} aria-hidden="true" />
+                  <span>
+                    {band.category} ({band.range})
+                  </span>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>

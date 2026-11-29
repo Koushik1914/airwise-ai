@@ -61,6 +61,10 @@ describe('AssistantPage', () => {
       </MemoryRouter>
     )
 
+    await waitFor(() => {
+      expect(screen.getByText(/AQI 220/i)).toBeInTheDocument()
+    })
+
     const input = screen.getByLabelText(/Ask AirWise AI a question/i)
     await userEvent.type(input, 'Should I exercise outside?')
     await userEvent.click(screen.getByRole('button', { name: /Send message/i }))
@@ -84,6 +88,10 @@ describe('AssistantPage', () => {
         </AppProvider>
       </MemoryRouter>
     )
+
+    await waitFor(() => {
+      expect(screen.getByText(/AQI 220/i)).toBeInTheDocument()
+    })
 
     await userEvent.click(screen.getByRole('button', { name: /When should I ventilate my home/i }))
 

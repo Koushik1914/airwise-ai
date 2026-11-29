@@ -104,22 +104,22 @@ npm run dev
 
 ## Measured Test Results
 
-- **Backend (`pytest --cov=app`):** 26 passed, 0 failed, **86% coverage**; `ruff check`: **0 errors**
-- **Frontend (`vitest run --coverage`):** 5 files passed, 12 tests passed (including `axe-core` WCAG checks); `tsc -b --noEmit`: **0 errors**; `oxlint`: **0 errors**
-- **Security:** `npm audit --audit-level=high`: **0 vulnerabilities**; secret scan: **0 hits**
-- **Playwright E2E (`e2e_visual_qa.py`):** 9/9 checks passed across desktop (`1440x900`) and mobile (`390x844`), **0 console errors**
+- **Backend (`pytest --cov=app --cov-branch`):** 52 passed, 0 failed, **94% combined coverage** (`95.8%` line / `88.1%` branch); `ruff`: **0 errors**; `mypy`: **0 errors** (39 files); `bandit`: **0 issues**; `vulture`: **0 dead symbols**; `radon` max CC **`B`**, average **`A`**; `pip-audit`: **0 known vulnerabilities**
+- **Frontend (`vitest run --coverage`):** 8 files passed, 22 tests passed (including `axe-core` WCAG checks in light & dark mode, **`80.8%`** line coverage); `tsc -b --noEmit`: **0 errors**; `oxlint`: **0 errors, 0 warnings**; Prettier: **clean**
+- **Security:** `npm audit --audit-level=moderate`: **0 vulnerabilities**; live security headers (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), `400` injection rejection, `413` body-size limit, `429` rate limit, and `0`-secret scan verified
+- **Playwright E2E (`e2e_visual_qa.py`):** 9/9 checks passed on live production across desktop (`1440x900`) and mobile (`390x844`), **0 console errors**
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [REST API](docs/API.md)
 - [GenAI Design](docs/GENAI.md)
+- [Code Quality Report](docs/CODE_QUALITY.md)
 - [Security](docs/SECURITY.md)
+- [Performance Report](docs/PERFORMANCE.md)
 - [Testing Report](docs/TESTING.md)
 - [Accessibility](docs/ACCESSIBILITY.md)
 - [Emission Methodology](docs/EMISSION_METHODOLOGY.md)
-- [Google Cloud Setup](docs/GOOGLE_CLOUD_SETUP.md)
-- [Cost Estimation](docs/COST_ESTIMATION.md)
 - [Evaluation Alignment](docs/EVALUATION_ALIGNMENT.md)
 - [Submission Deliverables](docs/SUBMISSION.md)
 

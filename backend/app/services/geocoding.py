@@ -73,7 +73,7 @@ async def _fetch_geocoding_results(query: str) -> list[dict[str, Any]]:
     return normalized
 
 
-async def search_locations(query: str, _api_key: str = "") -> list[dict[str, Any]]:
+async def search_locations(query: str) -> list[dict[str, Any]]:
     """Search locations by text query via Open-Meteo Geocoding API."""
     coord_match = _COORD_RE.match(query)
     if coord_match:
@@ -97,7 +97,7 @@ async def search_locations(query: str, _api_key: str = "") -> list[dict[str, Any
         return []
 
 
-async def reverse_geocode(lat: float, lon: float, _api_key: str = "") -> dict[str, Any]:
+async def reverse_geocode(lat: float, lon: float) -> dict[str, Any]:
     """Return a coordinate-labeled location entry without paid reverse geocoding."""
     cache_key = _make_reverse_cache_key(lat, lon)
     cached = cache_module.get(cache_key, geo=True)

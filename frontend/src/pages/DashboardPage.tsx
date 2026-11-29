@@ -1,26 +1,14 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  MapPin,
-  LocateFixed,
-  RefreshCw,
-  AlertTriangle,
-  Clock,
-  Info,
-  Bot,
-  Calendar,
-  Calculator,
-} from 'lucide-react'
+import { LocateFixed, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import LocationSearch from '@/components/location/LocationSearch'
-import AQIBadge from '@/components/air-quality/AQIBadge'
 import PollutantCard from '@/components/air-quality/PollutantCard'
 import AQIChart from '@/components/air-quality/AQIChart'
 import HealthRecommendations from '@/components/air-quality/HealthRecommendations'
+import DashboardCurrentCard from '@/components/dashboard/DashboardCurrentCard'
 import { useApp } from '@/hooks/useApp'
 import { useAirQuality } from '@/hooks/useAirQuality'
 import { useLocation as useBrowserLocation } from '@/hooks/useLocation'
@@ -77,7 +65,6 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      {/* Top Location & Controls */}
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="flex-1">
@@ -122,7 +109,6 @@ export default function DashboardPage() {
         )}
       </Card>
 
-      {/* Error State */}
       {error && (
         <Card className="border-destructive/50 bg-destructive/5">
           <CardContent className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -145,7 +131,6 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {/* Loading Skeleton */}
       {loading && !data && (
         <div className="space-y-4" aria-label="Loading air quality dashboard">
           <Skeleton className="h-32 w-full rounded-xl" />
@@ -157,111 +142,17 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Main Data */}
       {data && (
         <>
-          {/* Summary Header */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-xl flex items-center gap-2">
-                      <MapPin className="w-5 h-5 text-emerald-600" aria-hidden="true" />
-                      {activeLoc.name}
-                    </CardTitle>
-                    <CardDescription className="mt-1 flex flex-wrap items-center gap-2">
-                      <span>{t.current_aqi}</span>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        Updated {new Date(data.date_time).toLocaleString()}
-                      </span>
-                    </CardDescription>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    <Info className="w-3 h-3 mr-1" aria-hidden="true" />
-                    {t.modeled_estimate}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <AQIBadge
-                  aqi={data.overall_aqi}
-                  category={data.overall_category}
-                  standardName={primaryIndex?.display_name || primaryIndex?.code}
-                />
+          <DashboardCurrentCard
+            data={data}
+            locationName={activeLoc.name}
+            primaryIndex={primaryIndex}
+            userProfile={userProfile}
+            bestForecastHour={bestForecastHour}
+            labels={t}
+          />
 
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-1">
-                  <span>
-                    <strong>{t.dominant_pollutant}:</strong>{' '}
-                    {data.dominant_pollutant?.toUpperCase() || 'Not specified'}
-                  </span>
-                  <span>·</span>
-                  <span>
-                    <strong>Available Standards:</strong>{' '}
-                    {data.indexes
-                      .map((i) => `${i.display_name || i.code} (${i.aqi ?? 'N/A'})`)
-                      .join(' | ')}
-                  </span>
-                  <span>·</span>
-                  <span>
-                    <strong>Source:</strong> {data.data_source}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Quick Actions & Household Relevance */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Today&apos;s Smart Actions</CardTitle>
-                <CardDescription>
-                  {userProfile
-                    ? `Tailored for ${userProfile.household_size} member(s)`
-                    : 'Set up a family profile for tailored advice'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                {bestForecastHour && (
-                  <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/30 p-3 text-xs">
-                    <strong className="text-emerald-800 dark:text-emerald-300">
-                      Relatively Lower-Pollution Window:
-                    </strong>{' '}
-                    Around{' '}
-                    {new Date(bestForecastHour.time).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}{' '}
-                    (Est. AQI {bestForecastHour.aqi})
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  <Button asChild size="sm" className="justify-start">
-                    <Link to="/assistant">
-                      <Bot className="w-4 h-4 mr-2" aria-hidden="true" />
-                      {t.ask_assistant}
-                    </Link>
-                  </Button>
-                  <Button asChild size="sm" variant="outline" className="justify-start">
-                    <Link to="/routine">
-                      <Calendar className="w-4 h-4 mr-2" aria-hidden="true" />
-                      Plan Today&apos;s Routine
-                    </Link>
-                  </Button>
-                  <Button asChild size="sm" variant="outline" className="justify-start">
-                    <Link to="/calculator">
-                      <Calculator className="w-4 h-4 mr-2" aria-hidden="true" />
-                      Compare Commute CO2e
-                    </Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Pollutants Grid */}
           <section aria-labelledby="pollutants-heading" className="space-y-3">
             <h2 id="pollutants-heading" className="text-lg font-bold text-foreground">
               Pollutant Concentrations
@@ -279,7 +170,6 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {/* Forecast & History Charts */}
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Pollution Trends &amp; Forecasts</CardTitle>
@@ -314,8 +204,12 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Health Guidance */}
-          <HealthRecommendations recommendations={data.health_recommendations} />
+          <section aria-labelledby="health-heading" className="space-y-3">
+            <h2 id="health-heading" className="text-lg font-bold text-foreground">
+              {t.health_recommendations}
+            </h2>
+            <HealthRecommendations recommendations={data.health_recommendations} />
+          </section>
         </>
       )}
     </div>

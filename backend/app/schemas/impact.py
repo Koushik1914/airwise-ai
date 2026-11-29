@@ -35,3 +35,14 @@ class ImpactCalculationResult(BaseModel):
     methodology: str
     assumptions: list[str]
     disclaimer: str
+
+
+class ImpactRequest(BaseModel):
+    calculation: ImpactCalculationRequest
+    language: str = "en"
+
+
+class ImpactResponse(BaseModel):
+    result: ImpactCalculationResult
+    explanation: str
+    language: str = "en"

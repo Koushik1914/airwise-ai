@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, TypeVar
 
 from google import genai
 from google.genai import types
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 from app.core.constants import GEMINI_TIMEOUT_MS, SUPPORTED_LANGUAGES
@@ -35,7 +36,10 @@ from app.schemas.user import UserProfile
 logger = logging.getLogger(__name__)
 
 _client: genai.Client | None = None
-_MODEL = settings.GEMINI_MODEL
+
+
+def _get_model_name() -> str:
+    return settings.GEMINI_MODEL
 
 
 def _get_client() -> genai.Client | None:
@@ -196,7 +200,7 @@ async def _generate_structured(system_instruction: str, prompt: str) -> Any | No
     if client is None:
         return None
     response = await client.aio.models.generate_content(
-        model=_MODEL,
+        model=_get_model_name(),
         contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
@@ -207,6 +211,24 @@ async def _generate_structured(system_instruction: str, prompt: str) -> Any | No
         ),
     )
     return _safe_json_parse(response.text or "")
+
+
+_TModel = TypeVar("_TModel", bound=BaseModel)
+
+
+def _parse_model_list(raw_items: Any, model_cls: type[_TModel]) -> list[_TModel]:
+    """Validate each item in a parsed JSON list, skipping malformed entries."""
+    if not isinstance(raw_items, list):
+        return []
+    validated: list[_TModel] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            validated.append(model_cls(**item))
+        except ValidationError as exc:
+            logger.warning("Skipping invalid %s item from Gemini: %s", model_cls.__name__, exc)
+    return validated
 
 
 async def generate_chat_response(request: ChatRequest) -> ChatResponse:
@@ -240,7 +262,7 @@ async def generate_chat_response(request: ChatRequest) -> ChatResponse:
         contents.append(types.Content(role="user", parts=[types.Part(text=clean_message)]))
 
         response = await client.aio.models.generate_content(
-            model=_MODEL,
+            model=_get_model_name(),
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -314,15 +336,16 @@ async def generate_daily_routine(
 
         parsed = await _generate_structured(ROUTINE_GENERATION_SYSTEM, prompt)
         if isinstance(parsed, dict) and parsed.get("activities"):
-            activities = [DailyRoutineActivity(**item) for item in parsed["activities"]]
-            return DailyRoutine(
-                date=parsed.get("date", today),
-                location=parsed.get("location", location),
-                activities=activities,
-                overall_advice=parsed.get("overall_advice", ""),
-                best_outdoor_window=parsed.get("best_outdoor_window"),
-                worst_outdoor_period=parsed.get("worst_outdoor_period"),
-            )
+            activities = _parse_model_list(parsed["activities"], DailyRoutineActivity)
+            if activities:
+                return DailyRoutine(
+                    date=parsed.get("date", today),
+                    location=parsed.get("location", location),
+                    activities=activities,
+                    overall_advice=parsed.get("overall_advice", ""),
+                    best_outdoor_window=parsed.get("best_outdoor_window"),
+                    worst_outdoor_period=parsed.get("worst_outdoor_period"),
+                )
     except Exception as exc:
         logger.error("Gemini routine generation error: %s", exc, exc_info=True)
 
@@ -351,8 +374,9 @@ async def generate_indoor_recommendations(
         )
 
         parsed = await _generate_structured(INDOOR_ADVISOR_SYSTEM, prompt)
-        if isinstance(parsed, list) and len(parsed) > 0:
-            return [IndoorRecommendation(**item) for item in parsed]
+        validated_indoor = _parse_model_list(parsed, IndoorRecommendation)
+        if validated_indoor:
+            return validated_indoor
     except Exception as exc:
         logger.error("Gemini indoor recommendations error: %s", exc, exc_info=True)
 
@@ -371,6 +395,7 @@ async def generate_indoor_recommendations(
             ],
             priority=Priority.HIGH,
             cost_estimate="Free",
+            is_fallback=True,
         ),
         IndoorRecommendation(
             category="no_cost",
@@ -385,6 +410,7 @@ async def generate_indoor_recommendations(
             ],
             priority=Priority.HIGH,
             cost_estimate="Free",
+            is_fallback=True,
         ),
         IndoorRecommendation(
             category="low_cost",
@@ -398,6 +424,7 @@ async def generate_indoor_recommendations(
             ],
             priority=Priority.MEDIUM,
             cost_estimate="₹0 if fan exists; ₹1,500–₹3,000 for an exhaust fan",
+            is_fallback=True,
         ),
         IndoorRecommendation(
             category="equipment",
@@ -412,6 +439,7 @@ async def generate_indoor_recommendations(
             ],
             priority=Priority.MEDIUM,
             cost_estimate="₹7,000–₹15,000",
+            is_fallback=True,
         ),
     ]
 
@@ -443,8 +471,9 @@ async def generate_community_actions(
         )
 
         parsed = await _generate_structured(COMMUNITY_ADVISOR_SYSTEM, prompt)
-        if isinstance(parsed, list) and len(parsed) > 0:
-            return [Recommendation(**item) for item in parsed]
+        validated_comm = _parse_model_list(parsed, Recommendation)
+        if validated_comm:
+            return validated_comm
     except Exception as exc:
         logger.error("Gemini community actions error: %s", exc, exc_info=True)
 
@@ -486,7 +515,7 @@ async def explain_impact(impact: ImpactCalculationResult, language: str = "en") 
     """Generate a human-friendly explanation of emission savings."""
     client = _get_client()
     if client is None:
-        return _default_impact_explanation(impact)
+        return default_impact_explanation(impact)
 
     try:
         lang_name = SUPPORTED_LANGUAGES.get(language, "English")
@@ -501,7 +530,7 @@ async def explain_impact(impact: ImpactCalculationResult, language: str = "en") 
         )
 
         response = await client.aio.models.generate_content(
-            model=_MODEL,
+            model=_get_model_name(),
             contents=[types.Content(role="user", parts=[types.Part(text=impact_summary)])],
             config=types.GenerateContentConfig(
                 system_instruction=IMPACT_EXPLAINER_SYSTEM,
@@ -511,14 +540,15 @@ async def explain_impact(impact: ImpactCalculationResult, language: str = "en") 
             ),
         )
 
-        return response.text or _default_impact_explanation(impact)
+        return response.text or default_impact_explanation(impact)
 
     except Exception as exc:
         logger.error("Gemini impact explanation error: %s", exc, exc_info=True)
-        return _default_impact_explanation(impact)
+        return default_impact_explanation(impact)
 
 
-def _default_impact_explanation(impact: ImpactCalculationResult) -> str:
+def default_impact_explanation(impact: ImpactCalculationResult) -> str:
+    """Return a deterministic plain-language explanation when Gemini is unavailable."""
     return (
         f"By switching from {impact.current.mode.replace('_', ' ')} to "
         f"{impact.alternative.mode.replace('_', ' ')}, you could save approximately "

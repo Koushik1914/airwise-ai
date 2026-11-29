@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -64,10 +65,11 @@ class IndoorRecommendation(BaseModel):
     implementation_steps: list[str]
     priority: Priority
     cost_estimate: str | None = None
+    is_fallback: bool = False
 
 
 class ChatMessage(BaseModel):
-    role: str  # user or assistant
+    role: Literal["user", "assistant"]
     content: str = Field(max_length=2000)
 
 
@@ -75,7 +77,7 @@ class ChatRequest(BaseModel):
     message: str = Field(max_length=2000)
     history: list[ChatMessage] = Field(default=[], max_length=10)
     user_profile: UserProfile | None = None
-    air_quality: dict | None = None
+    air_quality: dict[str, Any] | None = None
     language: str = "en"
 
 
@@ -83,3 +85,23 @@ class ChatResponse(BaseModel):
     response: str
     recommendations: list[Recommendation] = []
     is_fallback: bool = False
+
+
+class RoutineRequest(BaseModel):
+    profile: UserProfile
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    forecast_hours: int = Field(24, ge=1, le=48)
+
+
+class IndoorRequest(BaseModel):
+    profile: UserProfile
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+
+
+class CommunityRequest(BaseModel):
+    profile: UserProfile
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    community_type: str = Field("residential", max_length=50)

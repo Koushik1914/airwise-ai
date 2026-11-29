@@ -10,8 +10,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
+from limits import RateLimitItemPerMinute
+from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.api import air_quality, assistant, community, health, impact, indoor, locations, routine
@@ -54,15 +54,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-
-async def _rate_limit_handler(request: Request, exc: Exception) -> Response:
-    if isinstance(exc, RateLimitExceeded):
-        return _rate_limit_exceeded_handler(request, exc)
-    return JSONResponse(status_code=status.HTTP_429_TOO_MANY_REQUESTS, content={"detail": "Rate limit exceeded."})
-
-
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -71,6 +63,23 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def enforce_rate_limit(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Enforce per-IP per-route rate limits across all FastAPI router endpoints."""
+    if limiter.enabled:
+        client_ip = get_remote_address(request)
+        limit_item = RateLimitItemPerMinute(settings.RATE_LIMIT_PER_MINUTE)
+        if not limiter.limiter.hit(limit_item, client_ip, request.url.path):
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"detail": f"Rate limit exceeded ({settings.RATE_LIMIT_PER_MINUTE}/minute)."},
+            )
+    return await call_next(request)
 
 
 @app.middleware("http")

@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Calculator, TreeDeciduous, Sparkles, Info, AlertTriangle } from 'lucide-react'
+import { Calculator, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import TransportSelector from '@/components/impact/TransportSelector'
-import EmissionComparison from '@/components/impact/EmissionComparison'
+import ImpactResultsPanel from '@/components/impact/ImpactResultsPanel'
 import { useApp } from '@/hooks/useApp'
 import { api } from '@/services/api'
 import { toUserErrorMessage } from '@/services/errors'
@@ -87,7 +86,6 @@ export default function ImpactCalculatorPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* What-If Presets */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground">What-if presets:</span>
             <Button
@@ -98,7 +96,7 @@ export default function ImpactCalculatorPage() {
                 setCurrentMode('petrol_car')
                 setAlternativeMode('metro')
                 setOccupancy(1)
-                runCalculation({ current: 'petrol_car', alt: 'metro', occ: 1 })
+                void runCalculation({ current: 'petrol_car', alt: 'metro', occ: 1 })
               }}
             >
               Petrol Car → Metro
@@ -111,7 +109,7 @@ export default function ImpactCalculatorPage() {
                 setCurrentMode('petrol_car')
                 setAlternativeMode('carpooling')
                 setOccupancy(3)
-                runCalculation({ current: 'petrol_car', alt: 'carpooling', occ: 3 })
+                void runCalculation({ current: 'petrol_car', alt: 'carpooling', occ: 3 })
               }}
             >
               Solo Car → 3-Person Carpool
@@ -124,7 +122,7 @@ export default function ImpactCalculatorPage() {
                 setCurrentMode('motorcycle')
                 setAlternativeMode('cycling')
                 setOccupancy(1)
-                runCalculation({ current: 'motorcycle', alt: 'cycling', occ: 1 })
+                void runCalculation({ current: 'motorcycle', alt: 'cycling', occ: 1 })
               }}
             >
               Motorcycle → Cycling
@@ -147,7 +145,7 @@ export default function ImpactCalculatorPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="daily-dist">Daily Distance (km, round-trip)</Label>
+              <Label htmlFor="daily-dist">Daily Commute Distance (km)</Label>
               <Input
                 id="daily-dist"
                 type="number"
@@ -207,7 +205,7 @@ export default function ImpactCalculatorPage() {
           </div>
 
           <Button
-            onClick={() => runCalculation()}
+            onClick={() => void runCalculation()}
             disabled={loading || hasValidationError}
             size="lg"
           >
@@ -227,97 +225,7 @@ export default function ImpactCalculatorPage() {
         </div>
       )}
 
-      {result && (
-        <div
-          className="space-y-6"
-          aria-live="polite"
-          aria-label="Environmental impact calculation results"
-        >
-          {/* KPI Summary Cards */}
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Annual CO2e Saved</p>
-                <p className="text-2xl font-extrabold text-emerald-600 mt-1">
-                  {result.annual_savings_kg} kg
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Monthly CO2e Saved</p>
-                <p className="text-2xl font-extrabold text-foreground mt-1">
-                  {result.monthly_savings_kg} kg
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Emission Reduction</p>
-                <p className="text-2xl font-extrabold text-teal-600 mt-1">
-                  {result.percentage_reduction}%
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground">Tree Absorption Equiv.</p>
-                  <p className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">
-                    {result.equivalent_trees} trees/yr
-                  </p>
-                </div>
-                <TreeDeciduous className="w-8 h-8 text-emerald-600/70" aria-hidden="true" />
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Chart & Table */}
-          <EmissionComparison result={result} />
-
-          {/* Gemini Explanation */}
-          {explanation && (
-            <Card className="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/20">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                  Gemini Impact Summary
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
-                {explanation}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Methodology & Assumptions */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Info className="w-4 h-4 text-teal-600" aria-hidden="true" />
-                Methodology, Units &amp; Transparency
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs text-muted-foreground">
-              <p>{result.methodology}</p>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">Current: {result.current.source}</Badge>
-                <Badge variant="outline">Alternative: {result.alternative.source}</Badge>
-              </div>
-              <ul className="list-disc pl-5 space-y-1">
-                {result.assumptions.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-              <p className="p-3 rounded bg-muted text-foreground/80">
-                <strong>Important Note:</strong> {result.disclaimer} Reducing CO2e lowers greenhouse
-                gas emissions and tailpipe exhaust over time, but individual commute switches do not
-                directly translate to an immediate equivalent drop in citywide AQI.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {result && <ImpactResultsPanel result={result} explanation={explanation} />}
     </div>
   )
 }

@@ -271,7 +271,28 @@ async def test_gemini_malformed_json_and_api_exceptions() -> None:
         )
     assert routine.is_fallback is True
     assert len(indoor) >= 3
+    assert all(item.is_fallback is True for item in indoor)
     assert comm[0].is_fallback is True
+
+    # Partially invalid JSON list skips malformed items while preserving valid ones
+    partial_indoor = json.dumps(
+        [
+            {"category": "no_cost"},  # invalid: missing required fields
+            "not-a-dict",
+            {
+                "category": "low_cost",
+                "title": "Seal door drafts",
+                "description": "Blocks outdoor smog infiltration.",
+                "implementation_steps": ["Apply weatherstripping"],
+                "priority": "high",
+            },
+        ]
+    )
+    with patch.object(gemini_service, "_get_client", return_value=_mock_gemini_client(partial_indoor)):
+        mixed = await gemini_service.generate_indoor_recommendations(profile=profile, air_quality={})
+    assert len(mixed) == 1
+    assert mixed[0].title == "Seal door drafts"
+    assert mixed[0].is_fallback is False
 
     # Upstream SDK exception triggers fallback cleanly
     failing_client = MagicMock()

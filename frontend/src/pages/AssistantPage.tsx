@@ -80,9 +80,9 @@ export default function AssistantPage() {
             <MapPin className="w-3 h-3 text-emerald-600" aria-hidden="true" />
             {selectedLocation?.name || 'No location selected'}
           </Badge>
-          {airQuality?.overall_aqi != null && (
+          {effectiveAQ?.overall_aqi != null && (
             <Badge variant="secondary">
-              AQI {airQuality.overall_aqi} ({airQuality.overall_category || 'Modeled'})
+              AQI {effectiveAQ.overall_aqi} ({effectiveAQ.overall_category || 'Modeled'})
             </Badge>
           )}
           <Badge variant="outline" className="uppercase">

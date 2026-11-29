@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import LocationSearch from '@/components/location/LocationSearch'
 import { useApp } from '@/hooks/useApp'
+import { AQI_LEVELS } from '@/lib/aqi'
 import { getTranslations } from '@/i18n/translations'
 
 const FEATURES = [
@@ -53,45 +54,6 @@ const FEATURES = [
     icon: Map,
     title: 'Interactive Pollution Map',
     desc: 'Leaflet + OpenStreetMap visualization with live AQI markers, severity radius, and accessible text summaries.',
-  },
-]
-
-const AQI_SCALE = [
-  {
-    range: '0 – 50',
-    label: 'Good',
-    color: 'bg-green-500',
-    note: 'Minimal or no air pollution risk',
-  },
-  {
-    range: '51 – 100',
-    label: 'Moderate',
-    color: 'bg-yellow-500',
-    note: 'Acceptable; unusually sensitive individuals should monitor',
-  },
-  {
-    range: '101 – 150',
-    label: 'Unhealthy for Sensitive Groups',
-    color: 'bg-orange-500',
-    note: 'Children, elderly & respiratory conditions may feel effects',
-  },
-  {
-    range: '151 – 200',
-    label: 'Unhealthy',
-    color: 'bg-red-500',
-    note: 'Everyone may begin to experience health effects',
-  },
-  {
-    range: '201 – 300',
-    label: 'Very Unhealthy',
-    color: 'bg-purple-600',
-    note: 'Health alert: increased risk of respiratory effects',
-  },
-  {
-    range: '301 – 500+',
-    label: 'Hazardous',
-    color: 'bg-rose-900',
-    note: 'Emergency conditions; avoid outdoor exertion',
   },
 ]
 
@@ -192,18 +154,18 @@ export default function LandingPage() {
           US EPA Air Quality Index (AQI) Severity Guide
         </h3>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {AQI_SCALE.map((band) => (
+          {AQI_LEVELS.map((band) => (
             <div
               key={band.range}
               className="flex items-start gap-3 rounded-lg border border-border bg-card p-3"
             >
               <span
-                className={`w-3.5 h-3.5 rounded-full mt-1 flex-shrink-0 ${band.color}`}
+                className={`w-3.5 h-3.5 rounded-full mt-1 flex-shrink-0 ${band.swatchClass}`}
                 aria-hidden="true"
               />
               <div>
                 <div className="text-sm font-semibold text-foreground">
-                  {band.label}{' '}
+                  {band.category}{' '}
                   <span className="text-xs font-normal text-muted-foreground">({band.range})</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">{band.note}</p>

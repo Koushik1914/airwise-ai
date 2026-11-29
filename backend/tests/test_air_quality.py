@@ -265,7 +265,7 @@ async def test_forecast_retry_exhaustion_and_empty_pollutants() -> None:
     assert cur.overall_aqi is None
     assert cur.dominant_pollutant is None
     assert all(p.concentration is None for p in cur.pollutants)
-    assert fc.forecast_hours == []
+    assert len(fc.forecast_hours) == 1
 
 
 @pytest.mark.asyncio

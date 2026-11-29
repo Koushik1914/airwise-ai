@@ -3,7 +3,9 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { api } from '@/services/api'
 import { ApiError, toUserErrorMessage } from '@/services/errors'
 import { selectPrimaryIndex } from '@/lib/constants'
+import { AQI_LEVELS, findAQILevel } from '@/lib/aqi'
 import { useAirQuality, clearAirQualityCache } from '@/hooks/useAirQuality'
+import { useLocation } from '@/hooks/useLocation'
 import { getAQICategory, formatAQI } from '@/lib/utils'
 
 describe('API client, constants, utils, and useAirQuality hook', () => {
@@ -75,6 +77,35 @@ describe('API client, constants, utils, and useAirQuality hook', () => {
     expect(formatAQI(185)).toBe('185')
     expect(getAQICategory(30).category).toBe('Good')
     expect(getAQICategory(350).category).toBe('Hazardous')
+    expect(AQI_LEVELS).toHaveLength(6)
+    expect(findAQILevel(175).severity).toBe('unhealthy')
+  })
+
+  it('handles browser geolocation permission error cleanly in useLocation', () => {
+    const originalGeo = navigator.geolocation
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_ok: PositionCallback, err: PositionErrorCallback) => {
+          err({
+            code: 1,
+            PERMISSION_DENIED: 1,
+            POSITION_UNAVAILABLE: 2,
+            TIMEOUT: 3,
+            message: 'Denied',
+          } as GeolocationPositionError)
+        },
+      },
+    })
+    try {
+      const { result } = renderHook(() => useLocation())
+      act(() => {
+        result.current.requestLocation()
+      })
+      expect(result.current.error).toMatch(/permission denied/i)
+    } finally {
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: originalGeo })
+    }
   })
 
   it('caches fetched AQI data and bypasses cache on refetch', async () => {

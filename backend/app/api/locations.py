@@ -2,28 +2,27 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.constants import MAX_QUERY_CHARS
 from app.core.security import sanitize_query
+from app.schemas.air_quality import LocationResult
 from app.services import geocoding
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/locations", tags=["locations"])
 
 
-@router.get("/search", response_model=list[dict[str, Any]])
+@router.get("/search", response_model=list[LocationResult])
 async def search_locations(
-    request: Request,
     q: str = Query(..., min_length=2, max_length=MAX_QUERY_CHARS, description="Location search query"),
-) -> list[dict[str, Any]]:
+) -> list[LocationResult]:
     """Search for locations by text query or coordinate pair."""
-    _ = request
     clean_q = sanitize_query(q)
     try:
-        return await geocoding.search_locations(clean_q)
+        results = await geocoding.search_locations(clean_q)
+        return [LocationResult(**item) for item in results]
     except Exception as exc:
         logger.error("Location search error: %s", exc)
         raise HTTPException(

@@ -134,6 +134,7 @@ export interface IndoorRecommendation {
   implementation_steps: string[]
   priority: 'high' | 'medium' | 'low'
   cost_estimate?: string | null
+  is_fallback?: boolean
 }
 
 export interface ChatMessage {

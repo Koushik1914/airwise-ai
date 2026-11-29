@@ -267,14 +267,14 @@ def _build_hourly_list(hourly: dict[str, Any], start_idx: int, end_idx: int) -> 
     return [_parse_hourly_entry(hourly, idx, str(times[idx])) for idx in range(safe_start, safe_end)]
 
 
-async def get_current_conditions(lat: float, lon: float, _api_key: str = "") -> AirQualityData:
+async def get_current_conditions(lat: float, lon: float) -> AirQualityData:
     """Fetch current air quality conditions from Open-Meteo Air Quality API."""
     cache_key = _location_cache_key(lat, lon, "current")
     cached = cache_module.get(cache_key)
     if isinstance(cached, AirQualityData):
         return cached
 
-    data = await _fetch_open_meteo(lat, lon, past_hours=24, forecast_hours=24)
+    data = await _fetch_open_meteo(lat, lon, past_hours=0, forecast_hours=24)
     current = data.get("current", {})
     if not isinstance(current, dict):
         raise AirQualityUnavailableError("Malformed current air quality readings.")
@@ -303,12 +303,7 @@ async def get_current_conditions(lat: float, lon: float, _api_key: str = "") -> 
     return result
 
 
-async def get_forecast(
-    lat: float,
-    lon: float,
-    _api_key: str = "",
-    hours: int = 24,
-) -> AirQualityForecast:
+async def get_forecast(lat: float, lon: float, hours: int = 24) -> AirQualityForecast:
     """Fetch hourly air quality forecast from Open-Meteo Air Quality API."""
     bounded_hours = max(1, min(hours, MAX_FORECAST_HOURS))
     cache_key = _location_cache_key(lat, lon, f"forecast:{bounded_hours}")
@@ -316,13 +311,13 @@ async def get_forecast(
     if isinstance(cached, AirQualityForecast):
         return cached
 
-    data = await _fetch_open_meteo(lat, lon, past_hours=24, forecast_hours=bounded_hours)
+    data = await _fetch_open_meteo(lat, lon, past_hours=0, forecast_hours=bounded_hours)
     hourly = data.get("hourly", {})
     if not isinstance(hourly, dict):
         hourly = {}
     times = hourly.get("time", [])
     total = len(times) if isinstance(times, list) else 0
-    split = min(24, total)
+    split = max(0, total - bounded_hours) if total > bounded_hours else 0
 
     result = AirQualityForecast(
         location_name=f"{round(lat, 4)}, {round(lon, 4)}",
@@ -335,12 +330,7 @@ async def get_forecast(
     return result
 
 
-async def get_history(
-    lat: float,
-    lon: float,
-    _api_key: str = "",
-    hours: int = 24,
-) -> AirQualityHistory:
+async def get_history(lat: float, lon: float, hours: int = 24) -> AirQualityHistory:
     """Fetch recent hourly air quality history from Open-Meteo Air Quality API."""
     bounded_hours = max(1, min(hours, MAX_HISTORY_HOURS))
     cache_key = _location_cache_key(lat, lon, f"history:{bounded_hours}")

@@ -75,7 +75,7 @@ describe('ImpactCalculatorPage', () => {
       </MemoryRouter>
     )
 
-    const distInput = screen.getByLabelText(/Daily Distance/i)
+    const distInput = screen.getByLabelText(/Daily Commute Distance/i)
     await userEvent.clear(distInput)
     await userEvent.type(distInput, '900')
     expect(distInput).toHaveAttribute('aria-invalid', 'true')

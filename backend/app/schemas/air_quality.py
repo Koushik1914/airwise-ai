@@ -56,6 +56,21 @@ class AirQualityForecast(BaseModel):
     data_source: str = "Open-Meteo Air Quality API (CAMS modeled estimate)"
 
 
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+    timestamp: str
+
+
+class LocationResult(BaseModel):
+    place_id: str
+    name: str
+    formatted_address: str
+    latitude: float
+    longitude: float
+    types: list[str] = []
+
+
 class AirQualityHistory(BaseModel):
     location_name: str
     latitude: float

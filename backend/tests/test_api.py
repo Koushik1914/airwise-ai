@@ -282,6 +282,28 @@ def test_context_service_degrades_gracefully_on_errors() -> None:
         ),
     ):
         coords_body = {"profile": profile_payload, "latitude": 28.6, "longitude": 77.2}
-        assert safe_client.post("/api/routine/generate", json=coords_body).status_code == 500
-        assert safe_client.post("/api/indoor/recommendations", json=coords_body).status_code == 500
-        assert safe_client.post("/api/community/recommendations", json=coords_body).status_code == 500
+        assert safe_client.post("/api/routine/generate", json=coords_body).status_code == 503
+        assert safe_client.post("/api/indoor/recommendations", json=coords_body).status_code == 503
+        assert safe_client.post("/api/community/recommendations", json=coords_body).status_code == 503
+
+
+def test_slowapi_rate_limit_middleware_enforces_429() -> None:
+    from app.core.config import settings
+    from app.main import limiter
+
+    limiter.reset()
+    try:
+        for _ in range(settings.RATE_LIMIT_PER_MINUTE):
+            assert client.get("/health").status_code == 200
+        limited = client.get("/health")
+        assert limited.status_code == 429
+    finally:
+        limiter.reset()
+
+
+def test_openapi_contracts_have_typed_models() -> None:
+    schema = client.get("/openapi.json").json()
+    schemas = schema["components"]["schemas"]
+    assert "HealthResponse" in schemas
+    assert "LocationResult" in schemas
+    assert "is_fallback" in schemas["IndoorRecommendation"]["properties"]
