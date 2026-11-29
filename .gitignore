@@ -22,6 +22,7 @@ coverage/
 *.key
 *.pem
 service-account*.json
+.vercel/
 
 # OS / IDE / Logs
 .DS_Store
@@ -29,3 +30,6 @@ Thumbs.db
 *.log
 playwright-report/
 test-results/
+
+.vercel
+.env*

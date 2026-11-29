@@ -99,9 +99,10 @@ npm run dev
 
 ## Repository & Deployment Status
 
+- **Live Deployed Application:** https://airwise-ai-lemon.vercel.app
 - **Public GitHub Repository:** https://github.com/Koushik1914/airwise-ai
-- **Google Gemini (`gemini-3.1-flash-lite`):** Verified live at runtime via `google-genai` SDK.
-- **Public Cloud Hosting:** Configured for Vercel (`vercel.json` + `api/index.py`) and Render (`render.yaml`); awaiting user hosting authentication/token to deploy publicly.
+- **Hosting:** Vercel Hobby Tier (React/Vite static CDN + Python FastAPI Serverless Functions)
+- **Google Gemini (`gemini-3.1-flash-lite`):** Verified live at runtime via `google-genai` SDK with `GEMINI_API_KEY` stored securely in Vercel Environment Variables.
 
 ## Known Limitations
 

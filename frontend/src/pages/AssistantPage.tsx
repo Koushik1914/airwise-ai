@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import ChatMessage from '@/components/assistant/ChatMessage'
 import ChatInput from '@/components/assistant/ChatInput'
 import { useApp } from '@/contexts/AppContext'
+import { useAirQuality } from '@/hooks/useAirQuality'
 import { api } from '@/services/api'
 import type { ChatMessage as ChatMessageType } from '@/types'
 
@@ -20,7 +21,19 @@ const QUICK_QUESTIONS = [
 ]
 
 export default function AssistantPage() {
-  const { airQuality, selectedLocation, userProfile, language } = useApp()
+  const { airQuality, setAirQuality, selectedLocation, userProfile, language } = useApp()
+  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi, India' }
+  const { data: fetchedAQ } = useAirQuality(
+    airQuality ? undefined : activeLoc.lat,
+    airQuality ? undefined : activeLoc.lon
+  )
+  const effectiveAQ = airQuality || fetchedAQ
+
+  useEffect(() => {
+    if (!airQuality && fetchedAQ) {
+      setAirQuality({ ...fetchedAQ, location_name: activeLoc.name })
+    }
+  }, [airQuality, fetchedAQ, activeLoc.name, setAirQuality])
   const [messages, setMessages] = useState<ChatMessageType[]>([
     {
       role: 'assistant',
@@ -54,7 +67,7 @@ export default function AssistantPage() {
         message: text,
         history: messages.slice(-10),
         user_profile: userProfile,
-        air_quality: airQuality,
+        air_quality: effectiveAQ,
         language,
       })
       setIsFallback(res.is_fallback)

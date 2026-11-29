@@ -4,17 +4,46 @@ import { MemoryRouter } from 'react-router-dom'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import AssistantPage from '@/pages/AssistantPage'
 import { AppProvider } from '@/contexts/AppContext'
+import { clearAirQualityCache } from '@/hooks/useAirQuality'
 import { api } from '@/services/api'
 
 vi.mock('@/services/api', () => ({
   api: {
     chat: vi.fn(),
+    getCurrentAirQuality: vi.fn().mockResolvedValue({
+      location_name: 'New Delhi, India',
+      latitude: 28.6139,
+      longitude: 77.209,
+      date_time: '2026-11-29T09:00:00Z',
+      indexes: [],
+      pollutants: [],
+      overall_aqi: 220,
+      overall_category: 'Very Unhealthy',
+      data_source: 'Open-Meteo Air Quality API',
+      is_estimate: true,
+    }),
+    getForecast: vi.fn().mockResolvedValue({
+      location_name: 'New Delhi, India',
+      latitude: 28.6139,
+      longitude: 77.209,
+      forecast_hours: [],
+      data_source: 'Open-Meteo Air Quality API',
+    }),
+    getHistory: vi.fn().mockResolvedValue({
+      location_name: 'New Delhi, India',
+      latitude: 28.6139,
+      longitude: 77.209,
+      hours: [],
+      data_source: 'Open-Meteo Air Quality API',
+      available: true,
+    }),
   },
 }))
 
 describe('AssistantPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearAirQualityCache()
   })
 
   it('sends a message and displays response', async () => {
