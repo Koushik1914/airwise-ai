@@ -9,6 +9,7 @@
     "vercel-build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview"
@@ -50,6 +51,7 @@
     "axe-core": "^4.10.3",
     "jsdom": "^29.1.1",
     "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"

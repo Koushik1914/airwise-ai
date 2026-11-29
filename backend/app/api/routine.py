@@ -1,19 +1,15 @@
 """Daily routine generation endpoint."""
-
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.core.config import settings
 from app.core.security import validate_coordinates
 from app.schemas.recommendations import DailyRoutine
 from app.schemas.user import UserProfile
-from app.services import air_quality as aq_service
-from app.services import gemini_service
+from app.services import context_service, gemini_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/routine", tags=["routine"])
@@ -28,27 +24,11 @@ class RoutineRequest(BaseModel):
 
 @router.post("/generate", response_model=DailyRoutine)
 async def generate_routine(request: Request, body: RoutineRequest) -> DailyRoutine:
-    """Generate a personalised daily routine based on air quality forecast."""
+    """Generate a personalized daily routine grounded in live air quality and forecast data."""
+    _ = request
     lat, lon = validate_coordinates(body.latitude, body.longitude)
-
-    aq_dict: dict[str, Any] = {
-        "location_name": body.profile.city,
-        "overall_aqi": None,
-        "overall_category": "Live AQI unavailable (forecast-based windows cannot be confirmed)",
-    }
-    forecast_dict: dict[str, Any] = {"forecast_hours": []}
-
-    try:
-        aq_data = await aq_service.get_current_conditions(lat, lon, settings.GOOGLE_MAPS_API_KEY)
-        aq_dict = aq_data.model_dump()
-    except RuntimeError as exc:
-        logger.warning("Air quality unavailable during routine generation: %s", exc)
-
-    try:
-        forecast = await aq_service.get_forecast(lat, lon, settings.GOOGLE_MAPS_API_KEY, hours=body.forecast_hours)
-        forecast_dict = forecast.model_dump()
-    except RuntimeError as exc:
-        logger.warning("Forecast unavailable during routine generation: %s", exc)
+    aq_dict = await context_service.get_optional_air_quality_context(lat, lon, body.profile.city)
+    forecast_dict = await context_service.get_optional_forecast_context(lat, lon, body.forecast_hours)
 
     try:
         return await gemini_service.generate_daily_routine(

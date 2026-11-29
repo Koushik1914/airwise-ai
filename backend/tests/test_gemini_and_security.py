@@ -239,3 +239,101 @@ def test_security_sanitization_and_ssrf() -> None:
 
     with pytest.raises(HTTPException):
         validate_external_url("file:///etc/passwd")
+
+    assert validate_external_url("https://air-quality-api.open-meteo.com/v1/air-quality").startswith("https://")
+    with pytest.raises(HTTPException):
+        validate_coordinates(28.0, 200.0)
+    with pytest.raises(HTTPException):
+        sanitize_user_message(123)  # type: ignore[arg-type]
+    assert len(sanitize_user_message("a" * 2500)) == 2000
+
+    from app.core.security import sanitize_query, sanitize_system_context
+
+    assert sanitize_system_context(123) == ""  # type: ignore[arg-type]
+    assert len(sanitize_system_context("x" * 9000)) == 8000
+    assert sanitize_query("  <b>Delhi</b>  ") == "Delhi"
+    with pytest.raises(HTTPException):
+        sanitize_query("   ")
+    with pytest.raises(HTTPException):
+        sanitize_query(123)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_gemini_malformed_json_and_api_exceptions() -> None:
+    profile = UserProfile(city="Mumbai", household_size=2)
+    bad_client = _mock_gemini_client("{broken json response")
+
+    with patch.object(gemini_service, "_get_client", return_value=bad_client):
+        routine = await gemini_service.generate_daily_routine(profile=profile, air_quality={}, forecast={})
+        indoor = await gemini_service.generate_indoor_recommendations(profile=profile, air_quality={})
+        comm = await gemini_service.generate_community_actions(
+            profile=profile, air_quality={}, community_type="residential"
+        )
+    assert routine.is_fallback is True
+    assert len(indoor) >= 3
+    assert comm[0].is_fallback is True
+
+    # Upstream SDK exception triggers fallback cleanly
+    failing_client = MagicMock()
+    failing_client.aio.models.generate_content = AsyncMock(side_effect=RuntimeError("429 RESOURCE_EXHAUSTED"))
+    with patch.object(gemini_service, "_get_client", return_value=failing_client):
+        chat_fb = await gemini_service.generate_chat_response(
+            ChatRequest(message="Help?", air_quality={"overall_aqi": 90})
+        )
+        routine_fb = await gemini_service.generate_daily_routine(profile=profile, air_quality={}, forecast={})
+        impact_fb = await gemini_service.explain_impact(
+            emission_calculator.calculate_impact(
+                ImpactCalculationRequest(
+                    current_mode=TransportMode.PETROL_CAR,
+                    alternative_mode=TransportMode.METRO,
+                    daily_distance_km=10,
+                )
+            )
+        )
+    assert chat_fb.is_fallback is True
+    assert routine_fb.is_fallback is True
+    assert "switching from" in impact_fb.lower()
+
+
+def test_config_cache_and_logging_edge_cases() -> None:
+    import concurrent.futures
+    import logging
+
+    from app.core.config import Settings
+    from app.core.exceptions import GeminiServiceError
+    from app.core.logging import JSONFormatter, RequestIdFilter
+
+    s = Settings.model_validate({"CORS_ORIGINS": "https://a.example, https://b.example", "LOG_LEVEL": "debug"})
+    assert s.CORS_ORIGINS == ["https://a.example", "https://b.example"]
+    assert s.LOG_LEVEL == "DEBUG"
+
+    # Exception hierarchy
+    err = GeminiServiceError()
+    assert err.status_code == 503
+
+    # Concurrent cache safety + clear(geo=True)
+    cache_module.clear_all()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [pool.submit(cache_module.set, f"k{i}", i) for i in range(20)]
+        for f in futs:
+            f.result()
+    assert cache_module.get("k5") == 5
+    cache_module.set("geo1", ["x"], geo=True)
+    cache_module.clear(geo=True)
+    assert cache_module.get("geo1", geo=True) is None
+
+    # JSON log formatter + RequestIdFilter
+    fmt = JSONFormatter()
+    rec = logging.LogRecord("test", logging.ERROR, "x.py", 10, "failed %s", ("now",), None)
+    assert RequestIdFilter("req-123").filter(rec) is True
+    setattr(rec, "extra_data", {"route": "/health"})
+    try:
+        raise ValueError("sample error")
+    except ValueError:
+        import sys
+
+        rec.exc_info = sys.exc_info()
+    formatted = json.loads(fmt.format(rec))
+    assert formatted["request_id"] == "req-123"
+    assert formatted["extra_data"]["route"] == "/health"
+    assert any("ValueError" in line for line in formatted["exception"])

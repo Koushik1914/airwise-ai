@@ -21,7 +21,11 @@ export default function ChatMessage({ message }: ChatMessageProps) {
             : 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300'
         }`}
       >
-        {isUser ? <User className="w-4 h-4" aria-hidden="true" /> : <Bot className="w-4 h-4" aria-hidden="true" />}
+        {isUser ? (
+          <User className="w-4 h-4" aria-hidden="true" />
+        ) : (
+          <Bot className="w-4 h-4" aria-hidden="true" />
+        )}
       </div>
 
       <div

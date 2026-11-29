@@ -1,5 +1,4 @@
-"""Gemini AI service using the google-genai SDK."""
-
+"""Gemini AI service using the official google-genai SDK."""
 from __future__ import annotations
 
 import json
@@ -11,6 +10,7 @@ from google import genai
 from google.genai import types
 
 from app.core.config import settings
+from app.core.constants import GEMINI_TIMEOUT_MS, SUPPORTED_LANGUAGES
 from app.core.security import sanitize_system_context, sanitize_user_message
 from app.prompts.system_prompts import (
     AIR_QUALITY_ASSISTANT_SYSTEM,
@@ -37,16 +37,9 @@ logger = logging.getLogger(__name__)
 _client: genai.Client | None = None
 _MODEL = settings.GEMINI_MODEL
 
-LANGUAGE_NAMES = {
-    "en": "English",
-    "hi": "Hindi",
-    "te": "Telugu",
-    "ta": "Tamil",
-}
-
 
 def _get_client() -> genai.Client | None:
-    """Lazily initialise the Gemini client when an API key is configured."""
+    """Lazily initialize the Gemini client when an API key is configured."""
     global _client
     if not settings.gemini_configured:
         return None
@@ -68,7 +61,7 @@ def _build_air_quality_context(air_quality: dict[str, Any] | None) -> str:
         pollutant_summary = ", ".join(
             f"{p.get('display_name', p.get('code'))}: {p.get('concentration')} {p.get('unit', '')}"
             for p in pollutants[:6]
-            if p.get("concentration") is not None
+            if isinstance(p, dict) and p.get("concentration") is not None
         )
         ctx = (
             f"Location: {sanitize_system_context(str(location))}\n"
@@ -162,27 +155,58 @@ def _fallback_routine(location: str) -> DailyRoutine:
     )
 
 
+def _strip_code_fences(text: str) -> str:
+    cleaned = text.strip()
+    if not cleaned.startswith("```"):
+        return cleaned
+    lines = cleaned.splitlines()
+    if lines and lines[0].startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def _extract_json_substring(text: str) -> Any | None:
+    for start_char, end_char in (("{", "}"), ("[", "]")):
+        start = text.find(start_char)
+        end = text.rfind(end_char)
+        if start != -1 and end > start:
+            try:
+                return json.loads(text[start : end + 1])
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
 def _safe_json_parse(text: str) -> Any | None:
-    """Extract and parse JSON from model output."""
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        lines = lines[1:] if lines[0].startswith("```") else lines
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        for start_char, end_char in [("{", "}"), ("[", "]")]:
-            start = text.find(start_char)
-            end = text.rfind(end_char)
-            if start != -1 and end != -1 and end > start:
-                try:
-                    return json.loads(text[start : end + 1])
-                except json.JSONDecodeError:
-                    continue
+    """Extract and parse JSON from model output, handling markdown code fences."""
+    cleaned = _strip_code_fences(text)
+    if not cleaned:
         return None
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return _extract_json_substring(cleaned)
+
+
+async def _generate_structured(system_instruction: str, prompt: str) -> Any | None:
+    """Invoke Gemini with JSON response mode and return parsed output or None."""
+    client = _get_client()
+    if client is None:
+        return None
+    response = await client.aio.models.generate_content(
+        model=_MODEL,
+        contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            max_output_tokens=4096,
+            temperature=0.4,
+            response_mime_type="application/json",
+            http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+        ),
+    )
+    return _safe_json_parse(response.text or "")
 
 
 async def generate_chat_response(request: ChatRequest) -> ChatResponse:
@@ -195,7 +219,7 @@ async def generate_chat_response(request: ChatRequest) -> ChatResponse:
         clean_message = sanitize_user_message(request.message)
         aq_context = _build_air_quality_context(request.air_quality)
         profile_context = _build_profile_context(request.user_profile)
-        lang_name = LANGUAGE_NAMES.get(request.language, "English")
+        lang_name = SUPPORTED_LANGUAGES.get(request.language, "English")
 
         system_instruction = (
             f"{AIR_QUALITY_ASSISTANT_SYSTEM}\n\n"
@@ -206,15 +230,13 @@ async def generate_chat_response(request: ChatRequest) -> ChatResponse:
             "expected benefit, practical steps, uncertainty/limitations, and safety considerations."
         )[: settings.MAX_CHAT_CONTEXT_CHARS]
 
-        contents: list[types.Content] = []
-        for msg in request.history[-10:]:
-            role = "user" if msg.role == "user" else "model"
-            contents.append(
-                types.Content(
-                    role=role,
-                    parts=[types.Part(text=sanitize_user_message(msg.content))],
-                )
+        contents: list[types.Content] = [
+            types.Content(
+                role="user" if msg.role == "user" else "model",
+                parts=[types.Part(text=sanitize_user_message(msg.content))],
             )
+            for msg in request.history[-10:]
+        ]
         contents.append(types.Content(role="user", parts=[types.Part(text=clean_message)]))
 
         response = await client.aio.models.generate_content(
@@ -224,7 +246,7 @@ async def generate_chat_response(request: ChatRequest) -> ChatResponse:
                 system_instruction=system_instruction,
                 max_output_tokens=2048,
                 temperature=0.7,
-                http_options=types.HttpOptions(timeout=30000),
+                http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
             ),
         )
 
@@ -243,14 +265,10 @@ async def generate_daily_routine(
     air_quality: dict[str, Any],
     forecast: dict[str, Any],
 ) -> DailyRoutine:
-    """Generate a personalised daily routine based on forecast data."""
+    """Generate a personalized daily routine based on forecast data."""
     location = sanitize_system_context(profile.city)
-    client = _get_client()
-    if client is None:
-        return _fallback_routine(location)
-
     try:
-        lang_name = LANGUAGE_NAMES.get(profile.language, "English")
+        lang_name = SUPPORTED_LANGUAGES.get(profile.language, "English")
         forecast_hours = forecast.get("forecast_hours", [])[:24]
         forecast_summary = json.dumps(
             {
@@ -294,21 +312,9 @@ async def generate_daily_routine(
             '"worst_outdoor_period": "string or null"}'
         )
 
-        response = await client.aio.models.generate_content(
-            model=_MODEL,
-            contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-            config=types.GenerateContentConfig(
-                system_instruction=ROUTINE_GENERATION_SYSTEM,
-                max_output_tokens=4096,
-                temperature=0.4,
-                response_mime_type="application/json",
-                http_options=types.HttpOptions(timeout=30000),
-            ),
-        )
-
-        parsed = _safe_json_parse(response.text or "")
-        if isinstance(parsed, dict):
-            activities = [DailyRoutineActivity(**a) for a in parsed.get("activities", [])]
+        parsed = await _generate_structured(ROUTINE_GENERATION_SYSTEM, prompt)
+        if isinstance(parsed, dict) and parsed.get("activities"):
+            activities = [DailyRoutineActivity(**item) for item in parsed["activities"]]
             return DailyRoutine(
                 date=parsed.get("date", today),
                 location=parsed.get("location", location),
@@ -328,42 +334,27 @@ async def generate_indoor_recommendations(
     air_quality: dict[str, Any],
 ) -> list[IndoorRecommendation]:
     """Generate indoor air quality improvement recommendations."""
-    client = _get_client()
-    if client is not None:
-        try:
-            aq_ctx = _build_air_quality_context(air_quality)
-            profile_ctx = _build_profile_context(profile)
-            lang_name = LANGUAGE_NAMES.get(profile.language, "English")
+    try:
+        aq_ctx = _build_air_quality_context(air_quality)
+        profile_ctx = _build_profile_context(profile)
+        lang_name = SUPPORTED_LANGUAGES.get(profile.language, "English")
 
-            prompt = (
-                f"Respond in {lang_name}.\n\n"
-                f"=== PROFILE ===\n{profile_ctx}\n\n"
-                f"=== CURRENT AIR QUALITY ===\n{aq_ctx}\n\n"
-                "Generate 6 indoor air quality recommendations covering no_cost, low_cost, and equipment tiers. "
-                "Return ONLY a JSON array of objects with this schema:\n"
-                '[{"category": "no_cost|low_cost|equipment", "title": "string", '
-                '"description": "string", "implementation_steps": ["string"], '
-                '"priority": "high|medium|low", "cost_estimate": "string or null"}]'
-            )
+        prompt = (
+            f"Respond in {lang_name}.\n\n"
+            f"=== PROFILE ===\n{profile_ctx}\n\n"
+            f"=== CURRENT AIR QUALITY ===\n{aq_ctx}\n\n"
+            "Generate 6 indoor air quality recommendations covering no_cost, low_cost, and equipment tiers. "
+            "Return ONLY a JSON array of objects with this schema:\n"
+            '[{"category": "no_cost|low_cost|equipment", "title": "string", '
+            '"description": "string", "implementation_steps": ["string"], '
+            '"priority": "high|medium|low", "cost_estimate": "string or null"}]'
+        )
 
-            response = await client.aio.models.generate_content(
-                model=_MODEL,
-                contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-                config=types.GenerateContentConfig(
-                    system_instruction=INDOOR_ADVISOR_SYSTEM,
-                    max_output_tokens=4096,
-                    temperature=0.4,
-                    response_mime_type="application/json",
-                    http_options=types.HttpOptions(timeout=30000),
-                ),
-            )
-
-            parsed = _safe_json_parse(response.text or "")
-            if isinstance(parsed, list) and len(parsed) > 0:
-                return [IndoorRecommendation(**item) for item in parsed]
-
-        except Exception as exc:
-            logger.error("Gemini indoor recommendations error: %s", exc, exc_info=True)
+        parsed = await _generate_structured(INDOOR_ADVISOR_SYSTEM, prompt)
+        if isinstance(parsed, list) and len(parsed) > 0:
+            return [IndoorRecommendation(**item) for item in parsed]
+    except Exception as exc:
+        logger.error("Gemini indoor recommendations error: %s", exc, exc_info=True)
 
     return [
         IndoorRecommendation(
@@ -399,7 +390,7 @@ async def generate_indoor_recommendations(
             category="low_cost",
             title="Use kitchen exhaust ventilation while cooking",
             description=(
-                "Cooking releases fine PM2.5 and NO2; running exhaust fans and covering pots " "reduces indoor buildup."
+                "Cooking releases fine PM2.5 and NO2; running exhaust fans and covering pots reduces indoor buildup."
             ),
             implementation_steps=[
                 "Turn on kitchen exhaust fan before igniting the stove.",
@@ -431,46 +422,31 @@ async def generate_community_actions(
     community_type: str,
 ) -> list[Recommendation]:
     """Generate community-level air quality improvement recommendations."""
-    client = _get_client()
-    if client is not None:
-        try:
-            aq_ctx = _build_air_quality_context(air_quality)
-            safe_community_type = sanitize_system_context(community_type)
-            lang_name = LANGUAGE_NAMES.get(profile.language, "English")
+    try:
+        aq_ctx = _build_air_quality_context(air_quality)
+        safe_community_type = sanitize_system_context(community_type)
+        lang_name = SUPPORTED_LANGUAGES.get(profile.language, "English")
 
-            prompt = (
-                f"Community type: {safe_community_type}\n"
-                f"City: {sanitize_system_context(profile.city)}\n"
-                f"Respond in {lang_name}.\n\n"
-                f"=== CURRENT AIR QUALITY ===\n{aq_ctx}\n\n"
-                "Generate 4 practical community air quality improvement recommendations. "
-                "Return ONLY a JSON array matching this schema:\n"
-                '[{"title": "string", "category": "outdoor_activity|indoor_air|'
-                'transportation|health|community|routine", '
-                '"priority": "high|medium|low", "recommendation": "string", '
-                '"explanation": "string", '
-                '"supporting_data": "string or null", "expected_benefit": "string", '
-                '"action_steps": ["string"], "safety_notes": "string or null"}]'
-            )
+        prompt = (
+            f"Community type: {safe_community_type}\n"
+            f"City: {sanitize_system_context(profile.city)}\n"
+            f"Respond in {lang_name}.\n\n"
+            f"=== CURRENT AIR QUALITY ===\n{aq_ctx}\n\n"
+            "Generate 4 practical community air quality improvement recommendations. "
+            "Return ONLY a JSON array matching this schema:\n"
+            '[{"title": "string", "category": "outdoor_activity|indoor_air|'
+            'transportation|health|community|routine", '
+            '"priority": "high|medium|low", "recommendation": "string", '
+            '"explanation": "string", '
+            '"supporting_data": "string or null", "expected_benefit": "string", '
+            '"action_steps": ["string"], "safety_notes": "string or null"}]'
+        )
 
-            response = await client.aio.models.generate_content(
-                model=_MODEL,
-                contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-                config=types.GenerateContentConfig(
-                    system_instruction=COMMUNITY_ADVISOR_SYSTEM,
-                    max_output_tokens=4096,
-                    temperature=0.4,
-                    response_mime_type="application/json",
-                    http_options=types.HttpOptions(timeout=30000),
-                ),
-            )
-
-            parsed = _safe_json_parse(response.text or "")
-            if isinstance(parsed, list) and len(parsed) > 0:
-                return [Recommendation(**item) for item in parsed]
-
-        except Exception as exc:
-            logger.error("Gemini community actions error: %s", exc, exc_info=True)
+        parsed = await _generate_structured(COMMUNITY_ADVISOR_SYSTEM, prompt)
+        if isinstance(parsed, list) and len(parsed) > 0:
+            return [Recommendation(**item) for item in parsed]
+    except Exception as exc:
+        logger.error("Gemini community actions error: %s", exc, exc_info=True)
 
     return [
         Recommendation(
@@ -478,7 +454,7 @@ async def generate_community_actions(
             category=RecommendationCategory.COMMUNITY,
             priority=Priority.HIGH,
             recommendation=(
-                "Establish a no-idling drop-off rule and coordinate shared commutes " "among neighbours or colleagues."
+                "Establish a no-idling drop-off rule and coordinate shared commutes among neighbours or colleagues."
             ),
             explanation="Idling vehicles emit concentrated NO2 and PM2.5 near entrances and play areas.",
             supporting_data="Grounded in urban traffic emission guidance",
@@ -513,7 +489,7 @@ async def explain_impact(impact: ImpactCalculationResult, language: str = "en") 
         return _default_impact_explanation(impact)
 
     try:
-        lang_name = LANGUAGE_NAMES.get(language, "English")
+        lang_name = SUPPORTED_LANGUAGES.get(language, "English")
         impact_summary = (
             f"Current mode: {impact.current.mode} — {impact.current.annual_co2e_kg} kg CO2e/year\n"
             f"Alternative mode: {impact.alternative.mode} — {impact.alternative.annual_co2e_kg} kg CO2e/year\n"
@@ -531,7 +507,7 @@ async def explain_impact(impact: ImpactCalculationResult, language: str = "en") 
                 system_instruction=IMPACT_EXPLAINER_SYSTEM,
                 max_output_tokens=2048,
                 temperature=0.7,
-                http_options=types.HttpOptions(timeout=30000),
+                http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
             ),
         )
 

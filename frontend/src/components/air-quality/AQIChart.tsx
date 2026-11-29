@@ -8,6 +8,7 @@ import {
   Tooltip,
 } from 'recharts'
 import type { ForecastHour } from '@/types'
+import { selectPrimaryIndex } from '@/lib/constants'
 
 interface AQIChartProps {
   hours: ForecastHour[]
@@ -15,26 +16,28 @@ interface AQIChartProps {
   emptyMessage?: string
 }
 
-export default function AQIChart({ hours, title, emptyMessage = 'Chart data is currently unavailable.' }: AQIChartProps) {
-  const chartData = hours.map((h) => {
-    const primary =
-      h.indexes.find((i) => i.code === 'us_aqi') ||
-      h.indexes.find((i) => i.code === 'ind_cpcb') ||
-      h.indexes.find((i) => i.code === 'european_aqi') ||
-      h.indexes[0]
-    const pm25 = h.pollutants.find((p) => p.code.toLowerCase() === 'pm25')?.concentration ?? null
-    const date = new Date(h.date_time)
-    const label = Number.isNaN(date.getTime())
-      ? h.date_time
-      : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+export default function AQIChart({
+  hours,
+  title,
+  emptyMessage = 'Chart data is currently unavailable.',
+}: AQIChartProps) {
+  const chartData = hours
+    .map((h) => {
+      const primary = selectPrimaryIndex(h.indexes)
+      const pm25 = h.pollutants.find((p) => p.code.toLowerCase() === 'pm25')?.concentration ?? null
+      const date = new Date(h.date_time)
+      const label = Number.isNaN(date.getTime())
+        ? h.date_time
+        : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-    return {
-      time: label,
-      aqi: primary?.aqi ?? null,
-      pm25: pm25 != null ? Number(pm25.toFixed(1)) : null,
-      category: primary?.category ?? 'Unknown',
-    }
-  }).filter((d) => d.aqi != null || d.pm25 != null)
+      return {
+        time: label,
+        aqi: primary?.aqi ?? null,
+        pm25: pm25 != null ? Number(pm25.toFixed(1)) : null,
+        category: primary?.category ?? 'Unknown',
+      }
+    })
+    .filter((d) => d.aqi != null || d.pm25 != null)
 
   if (chartData.length === 0) {
     return (
@@ -85,7 +88,8 @@ export default function AQIChart({ hours, title, emptyMessage = 'Chart data is c
       </div>
       {/* Accessible text summary below chart */}
       <p className="text-xs text-muted-foreground mt-2">
-        Range over {chartData.length} hours: lowest AQI {minAqi}, peak AQI {maxAqi}. Modeled estimates.
+        Range over {chartData.length} hours: lowest AQI {minAqi}, peak AQI {maxAqi}. Modeled
+        estimates.
       </p>
     </div>
   )

@@ -59,3 +59,50 @@ def test_boundary_distance_values() -> None:
     res_min = calculate_emissions(TransportMode.PETROL_CAR, distance_km=0.1, travel_days_per_month=1)
     assert res_min.daily_co2e_kg > 0
     assert res_min.annual_co2e_kg == pytest.approx(res_min.monthly_co2e_kg * 12, abs=0.05)
+
+
+@pytest.mark.parametrize(
+    ("mode", "distance", "days", "occupancy"),
+    [
+        (TransportMode.DIESEL_CAR, 15.0, 20, 1),
+        (TransportMode.ELECTRIC_VEHICLE, 25.0, 22, 1),
+        (TransportMode.BUS, 12.0, 24, 1),
+        (TransportMode.MOTORCYCLE, 8.0, 20, 1),
+        (TransportMode.TRAIN, 30.0, 18, 1),
+        (TransportMode.PETROL_CAR, 0.0, 22, 1),
+    ],
+)
+def test_calculate_emissions_parameterized_modes(
+    mode: TransportMode, distance: float, days: int, occupancy: int
+) -> None:
+    res = calculate_emissions(mode, distance_km=distance, occupancy=occupancy, travel_days_per_month=days)
+    assert res.daily_co2e_kg >= 0
+    assert res.monthly_co2e_kg == pytest.approx(res.daily_co2e_kg * days, abs=0.02)
+
+
+def test_equal_and_higher_alternative_impact_calculations() -> None:
+    # Switching between two zero-emission active modes yields 0% reduction
+    zero_diff = calculate_impact(
+        ImpactCalculationRequest(
+            current_mode=TransportMode.WALKING,
+            alternative_mode=TransportMode.CYCLING,
+            daily_distance_km=5.0,
+            travel_days_per_month=20,
+            vehicle_occupancy=1,
+        )
+    )
+    assert zero_diff.percentage_reduction == 0.0
+    assert zero_diff.daily_savings_kg == 0.0
+
+    # Switching from bus (low factor) to petrol car (high factor) yields negative savings
+    worse_alt = calculate_impact(
+        ImpactCalculationRequest(
+            current_mode=TransportMode.BUS,
+            alternative_mode=TransportMode.PETROL_CAR,
+            daily_distance_km=10.0,
+            travel_days_per_month=20,
+            vehicle_occupancy=1,
+        )
+    )
+    assert worse_alt.daily_savings_kg < 0
+    assert worse_alt.equivalent_trees == 0.0

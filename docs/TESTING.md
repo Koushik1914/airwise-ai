@@ -1,36 +1,44 @@
-# AirWise AI — Testing Report & Verification
+# AirWise AI — Phase 2 Testing Report & Verification
 
-## Executed Test Suites
+## 1. Executed Test Suites
 
-### 1. Backend Unit & Integration Tests (`pytest`)
-- **Command:** `pytest --cov=app --cov-report=term-missing`
-- **Result:** **26 passed** (0 failed) across 4 test modules:
-  - `backend/tests/test_calculations.py` (6 tests): emission factors, zero-emission active modes, carpooling occupancy division, Petrol Car → Metro savings, invalid mode error, boundary distances.
-  - `backend/tests/test_air_quality.py` (5 tests): mocked Open-Meteo Air Quality current conditions (US AQI / European AQI + TTL cache), HTTP 503 error handling, 24h forecast & 24h history parsing, history error degradation, Open-Meteo Geocoding parsing.
-  - `backend/tests/test_api.py` (8 tests): `/health` + security headers, invalid coordinate rejection (422), mocked current/history/location endpoints, prompt-injection rejection (400), impact calculation endpoint, routine & indoor endpoints.
-  - `backend/tests/test_gemini_and_security.py` (7 tests): mocked `google-genai` SDK success paths (chat, routine, indoor, community, impact explanation), fallback behavior, JSON fence parsing, coordinate labeling, cache ops, SSRF & sanitization checks.
-- **Measured Coverage:** **86% total** (1,030 statements, 142 missed; 100% on `emission_calculator.py`, `schemas/*`, `prompts/system_prompts.py`, `api/health.py`; 86% on `air_quality.py`; 82% on `gemini_service.py`).
+### Backend Unit & Integration Tests (`pytest`)
+- **Command:** `pytest --cov=app --cov-branch --cov-report=term-missing`
+- **Result:** **50 passed** (`0` failed, up from `26 passed` baseline) across 4 test suites:
+  - `backend/tests/test_air_quality.py`: Open-Meteo current conditions, US/European AQI classification bands, bounded HTTP retry & transient recovery, 4xx non-retried errors, malformed JSON payload handling, forecast & history degradation, empty pollutant fallbacks, Open-Meteo Geocoding queries & invalid item filtering, and shared HTTP client lifecycle.
+  - `backend/tests/test_api.py`: `/health` and security header enforcement, oversized request body rejection (`413` > `64 KB`), coordinate range rejection (`422`), mocked air quality (`503`/`500`) and geocoding errors (`503`), prompt-injection rejection (`400`), `context_service` graceful degradation, and Gemini error handling across chat, routine, indoor, community, and impact routes.
+  - `backend/tests/test_calculations.py`: All `TransportMode` DEFRA/UITP emission factors, zero-emission modes, carpool occupancy scaling, parameterized commuter distances/days, zero/negative savings clamping, and invalid mode errors.
+  - `backend/tests/test_gemini_and_security.py`: `google-genai` SDK structured JSON mocks, malformed JSON & quota exception fallbacks, prompt-injection & HTML sanitization, query sanitization, SSRF private-IP blocking, Pydantic `Settings` parsing, thread-safe `TTLCache` operations, and JSON log formatting (`RequestIdFilter`).
+- **Measured Coverage:** **94% combined statement + branch** (`1,136` statements, `55` missed = `95.2%` line coverage; `158` branches, `17` partial = `89.2%` branch coverage). Critical modules: `emission_calculator.py` (`100%`), `context_service.py` (`100%`), `cache.py` (`100%`), `constants.py` (`100%`), `schemas/*` (`100%`), `api/community.py`, `api/indoor.py`, `api/locations.py`, `api/routine.py`, `api/health.py` (`100%`), `security.py` (`98%`), `geocoding.py` (`98%`), `air_quality.py` (`93%`).
 
-### 2. Backend Static Analysis (`ruff`)
-- **Command:** `ruff check app tests`
-- **Result:** **All checks passed** (0 errors).
+### Backend Static Analysis, Types, Security & Complexity
+- `ruff check app tests`: **0 errors** (All checks passed).
+- `mypy app tests`: **0 errors** across 38 source files.
+- `bandit -r app -ll -ii`: **0 issues** across 2,144 Python LOC.
+- `vulture app --min-confidence 80`: **0 dead symbols**.
+- `radon cc app -s -n C -a`: **0 C/D/E/F complexity blocks**, average **`A (2.61)`** across 123 blocks.
+- `pip-audit -r requirements.txt`: **No known vulnerabilities found**.
 
-### 3. Frontend Unit, Integration & Accessibility Tests (`vitest` + `axe-core`)
-- **Command:** `npm run test:coverage`
-- **Result:** **5 test files passed, 12 tests passed**:
+### Frontend Unit, Integration & Accessibility Tests (`vitest` + `axe-core`)
+- **Command:** `npx vitest run --coverage`
+- **Result:** **8 test files passed, 21 tests passed** (`0` failed, up from `5 files, 12 tests` baseline):
   - `Dashboard.test.tsx` (2 tests): AQI rendering & retry flow after API error.
-  - `ImpactCalculator.test.tsx` (1 test): CO2e savings KPI cards, chart & Gemini summary.
-  - `Assistant.test.tsx` (2 tests): chat message submission & rule-based fallback banner.
-  - `Accessibility.test.tsx` (3 tests): `axe-core` audit on LandingPage, ProfilePage, and AboutPage (0 critical/serious violations).
-  - `PagesAndI18n.test.tsx` (4 tests): Daily Routine timeline, Indoor tabs, Community checklist, Profile persistence & Hindi UI switch.
+  - `ImpactCalculator.test.tsx` (2 tests): CO2e savings KPI cards, chart & Gemini summary, inline numeric validation (`aria-invalid`), and API alert handling.
+  - `Assistant.test.tsx` (2 tests): Chat message submission & fallback banner.
+  - `Accessibility.test.tsx` (2 suites): `axe-core` audit across `LandingPage`, `ProfilePage`, `AboutPage`, `ImpactCalculatorPage`, `RoutinePlannerPage`, and `Header` (light & dark mode — **0 critical/serious violations**).
+  - `PagesAndI18n.test.tsx` (4 tests): Routine timeline, Indoor tabs, Community checklist, Profile persistence & Hindi UI switch.
+  - `LocationSearch.test.tsx` (3 tests): Keyboard combobox navigation, debounced search & `Escape` dismissal, fallback resilience.
+  - `ApiAndHooks.test.tsx` (4 tests): Typed `ApiError`, `AbortSignal` propagation, `selectPrimaryIndex`, and `useAirQuality` cache/refetch.
+  - `MapAndHeader.test.tsx` (2 tests): Theme toggle, header dropdown + `Escape`, Leaflet map accessible region & overlay toggle.
+- **Measured Coverage:** **77.28% statements / 79.35% lines / 69.06% branches** (`LocationSearch.tsx` `92.1%`, `errors.ts` `100%`, `constants.ts` `90%`, `AppContext.tsx` `90.47%`, `RoutinePlannerPage` `93.33%`, `CommunityPage` `92%`, `IndoorAdvisorPage` `92%`, `AssistantPage` `89.47%`, `useAirQuality` `85%`, `api.ts` `83.33%`).
 
-### 4. Frontend TypeScript, Lint, Security & Production Build
-- `npm run typecheck` (`tsc -b --noEmit`): **0 errors**.
-- `npm run lint` (`oxlint`): **0 errors** (8 warnings).
-- `npm audit --audit-level=high`: **0 vulnerabilities**.
-- `npm run build` (`vite build`): **Succeeded in 1.03s** (code-split chunks with Leaflet `maps` chunk separated).
+### Frontend Typecheck, Lint, Format, Audit & Production Build
+- `npm run format:check`: **All matched files use Prettier code style!**
+- `npm run typecheck`: **0 errors**.
+- `npm run lint` (`oxlint`): **0 errors, 0 warnings** (61 files, 116 rules).
+- `npm audit --audit-level=moderate`: **0 vulnerabilities**.
+- `npm run build`: **Succeeded in ~1.1s**, `dist/` total `1,173.5 KB`.
 
-### 5. Live End-to-End & Visual QA (Playwright + Chrome)
-- **Command:** `python tests/e2e_visual_qa.py` against live `uvicorn` (`:8080`) + `vite preview` (`:5173`)
-- **Result:** **9/9 E2E checks passed**, **`CONSOLE_ERRORS_COUNT: 0`**, zero horizontal overflow on desktop (`1440x900`) and mobile (`390x844`).
-- Verified live Open-Meteo Air Quality readings, 24h forecast & history, Open-Meteo Geocoding search, Leaflet + OpenStreetMap rendering, live `gemini-3.1-flash-lite` chat/routine/indoor/impact responses, and deterministic CO2e math.
+### Live Production End-to-End Verification (`https://airwise-ai-lemon.vercel.app`)
+- **Command:** `E2E_BASE_URL=https://airwise-ai-lemon.vercel.app python tests/e2e_visual_qa.py`
+- **Result:** **9/9 E2E checks passed**, **`CONSOLE_ERRORS_COUNT: 0`**, verified live Open-Meteo AQI & Geocoding, live `gemini-3.1-flash-lite` assistant/routine/indoor/impact flows, Leaflet map rendering, mobile (`390x844`) layout & `Escape` drawer dismissal, plus HTTP header verification (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), prompt injection `400`, and oversized body `413`.

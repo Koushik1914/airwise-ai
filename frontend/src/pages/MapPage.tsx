@@ -8,13 +8,14 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import LocationSearch from '@/components/location/LocationSearch'
 import AQIBadge from '@/components/air-quality/AQIBadge'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { useAirQuality } from '@/hooks/useAirQuality'
+import { DEFAULT_LOCATION } from '@/lib/constants'
 import { getAQICategory } from '@/lib/utils'
 
 export default function MapPage() {
   const { selectedLocation, setSelectedLocation } = useApp()
-  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi, India' }
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
   const { data } = useAirQuality(activeLoc.lat, activeLoc.lon)
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
@@ -35,7 +36,8 @@ export default function MapPage() {
     })
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 18,
     }).addTo(map)
 
@@ -72,7 +74,15 @@ export default function MapPage() {
       map.remove()
       mapInstanceRef.current = null
     }
-  }, [activeLoc.lat, activeLoc.lon, activeLoc.name, showOverlay, data?.overall_aqi, data?.overall_category, data?.dominant_pollutant])
+  }, [
+    activeLoc.lat,
+    activeLoc.lon,
+    activeLoc.name,
+    showOverlay,
+    data?.overall_aqi,
+    data?.overall_category,
+    data?.dominant_pollutant,
+  ])
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -91,7 +101,10 @@ export default function MapPage() {
           </div>
           <div className="flex items-center gap-2.5">
             <Switch id="overlay-toggle" checked={showOverlay} onCheckedChange={setShowOverlay} />
-            <Label htmlFor="overlay-toggle" className="text-sm flex items-center gap-1.5 cursor-pointer">
+            <Label
+              htmlFor="overlay-toggle"
+              className="text-sm flex items-center gap-1.5 cursor-pointer"
+            >
               <Layers className="w-4 h-4 text-emerald-600" aria-hidden="true" />
               AQI Dispersion Radius Overlay
             </Label>
@@ -107,12 +120,15 @@ export default function MapPage() {
                 <MapPin className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                 Interactive Air Quality Map — {activeLoc.name}
               </CardTitle>
-              <Badge variant="outline" className="text-xs">Modeled CAMS Estimate</Badge>
+              <Badge variant="outline" className="text-xs">
+                Modeled CAMS Estimate
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-0">
             <div
               ref={mapContainerRef}
+              role="region"
               className="h-96 w-full rounded-lg border border-border z-0"
               aria-label={`Interactive OpenStreetMap showing air quality around ${activeLoc.name}`}
             />
@@ -132,12 +148,29 @@ export default function MapPage() {
                 standardName={data?.indexes[0]?.display_name || 'US AQI (EPA)'}
               />
               <div className="text-xs text-muted-foreground space-y-1">
-                <p><strong>Location:</strong> {activeLoc.name}</p>
-                <p><strong>Coordinates:</strong> {activeLoc.lat.toFixed(4)}° N, {activeLoc.lon.toFixed(4)}° E</p>
-                <p><strong>Dominant Pollutant:</strong> {data?.dominant_pollutant?.toUpperCase() || 'N/A'}</p>
-                <p><strong>Last Updated:</strong> {data?.date_time ? new Date(data.date_time).toLocaleString() : 'N/A'}</p>
-                <p><strong>Environmental Data:</strong> {data?.data_source || 'Open-Meteo Air Quality API (modeled estimate, not a physical monitoring station)'}</p>
-                <p><strong>Map Tiles:</strong> OpenStreetMap contributors via Leaflet</p>
+                <p>
+                  <strong>Location:</strong> {activeLoc.name}
+                </p>
+                <p>
+                  <strong>Coordinates:</strong> {activeLoc.lat.toFixed(4)}° N,{' '}
+                  {activeLoc.lon.toFixed(4)}° E
+                </p>
+                <p>
+                  <strong>Dominant Pollutant:</strong>{' '}
+                  {data?.dominant_pollutant?.toUpperCase() || 'N/A'}
+                </p>
+                <p>
+                  <strong>Last Updated:</strong>{' '}
+                  {data?.date_time ? new Date(data.date_time).toLocaleString() : 'N/A'}
+                </p>
+                <p>
+                  <strong>Environmental Data:</strong>{' '}
+                  {data?.data_source ||
+                    'Open-Meteo Air Quality API (modeled estimate, not a physical monitoring station)'}
+                </p>
+                <p>
+                  <strong>Map Tiles:</strong> OpenStreetMap contributors via Leaflet
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -150,12 +183,25 @@ export default function MapPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1.5 text-xs">
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-green-500" /> Good (0–50)</div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-yellow-500" /> Moderate (51–100)</div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-orange-500" /> Unhealthy for Sensitive Groups (101–150)</div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-red-500" /> Unhealthy (151–200)</div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-purple-600" /> Very Unhealthy (201–300)</div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-rose-900" /> Hazardous (301+)</div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-green-500" /> Good (0–50)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-yellow-500" /> Moderate (51–100)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-orange-500" /> Unhealthy for Sensitive Groups
+                (101–150)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-red-500" /> Unhealthy (151–200)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-purple-600" /> Very Unhealthy (201–300)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded bg-rose-900" /> Hazardous (301+)
+              </div>
             </CardContent>
           </Card>
         </div>

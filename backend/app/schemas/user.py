@@ -40,9 +40,9 @@ class UserProfile(BaseModel):
     has_children: bool = False
     has_elderly: bool = False
     respiratory_sensitivity: bool = False
-    work_start_hour: int | None = Field(None, ge=0, le=23)
-    work_end_hour: int | None = Field(None, ge=0, le=23)
-    commute_distance_km: float | None = Field(None, ge=0, le=200)
+    work_start_hour: int | None = Field(default=None, ge=0, le=23)
+    work_end_hour: int | None = Field(default=None, ge=0, le=23)
+    commute_distance_km: float | None = Field(default=None, ge=0, le=200)
     transport_mode: TransportMode = TransportMode.PETROL_CAR
     outdoor_exercise: bool = True
     indoor_cooking: str = "moderate"  # low, moderate, high

@@ -65,4 +65,34 @@ describe('ImpactCalculatorPage', () => {
     expect(screen.getByText('85.9%')).toBeInTheDocument()
     expect(screen.getByText(/Switching saves 653.4 kg CO2e annually/i)).toBeInTheDocument()
   })
+
+  it('validates out-of-range commute inputs and displays API failure alert', async () => {
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <ImpactCalculatorPage />
+        </AppProvider>
+      </MemoryRouter>
+    )
+
+    const distInput = screen.getByLabelText(/Daily Distance/i)
+    await userEvent.clear(distInput)
+    await userEvent.type(distInput, '900')
+    expect(distInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/Must be between 0.1 and 500 km/i)).toBeInTheDocument()
+
+    const submitBtn = screen.getByRole('button', { name: /Calculate Environmental Impact/i })
+    expect(submitBtn).toBeDisabled()
+
+    await userEvent.clear(distInput)
+    await userEvent.type(distInput, '12')
+    vi.mocked(api.calculateImpact).mockRejectedValueOnce(
+      new Error('Service temporarily unavailable')
+    )
+    await userEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Service temporarily unavailable/i)
+    })
+  })
 })

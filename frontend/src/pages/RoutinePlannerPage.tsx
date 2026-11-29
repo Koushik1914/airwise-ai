@@ -5,28 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import RoutineTimeline from '@/components/routine/RoutineTimeline'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
+import { DEFAULT_LOCATION, DEFAULT_USER_PROFILE } from '@/lib/constants'
 import { api } from '@/services/api'
+import { toUserErrorMessage } from '@/services/errors'
 import type { DailyRoutine, UserProfile } from '@/types'
-
-const DEFAULT_PROFILE: UserProfile = {
-  city: 'New Delhi',
-  household_size: 4,
-  age_groups: ['adult'],
-  has_children: false,
-  has_elderly: false,
-  respiratory_sensitivity: false,
-  work_start_hour: 9,
-  work_end_hour: 18,
-  commute_distance_km: 12,
-  transport_mode: 'petrol_car',
-  outdoor_exercise: true,
-  indoor_cooking: 'moderate',
-  has_air_purifier: false,
-  budget_preference: 'medium',
-  sustainability_goals: ['reduce_exposure'],
-  language: 'en',
-}
 
 export default function RoutinePlannerPage() {
   const { userProfile, selectedLocation, language } = useApp()
@@ -34,9 +17,9 @@ export default function RoutinePlannerPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi' }
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
   const activeProfile: UserProfile = {
-    ...(userProfile || DEFAULT_PROFILE),
+    ...(userProfile || DEFAULT_USER_PROFILE),
     city: activeLoc.name,
     language,
   }
@@ -53,7 +36,7 @@ export default function RoutinePlannerPage() {
       })
       setRoutine(res)
     } catch (e) {
-      setError((e as Error).message || 'Could not generate daily routine.')
+      setError(toUserErrorMessage(e, 'Could not generate daily routine.'))
     } finally {
       setLoading(false)
     }
@@ -69,7 +52,8 @@ export default function RoutinePlannerPage() {
               Personalized Daily Routine Planner
             </CardTitle>
             <CardDescription className="mt-1">
-              Location: <strong>{activeLoc.name}</strong> · Identifies relatively lower-pollution periods based on available hourly forecasts (not guaranteed safe exposure).
+              Location: <strong>{activeLoc.name}</strong> · Identifies relatively lower-pollution
+              periods based on available hourly forecasts (not guaranteed safe exposure).
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -80,7 +64,10 @@ export default function RoutinePlannerPage() {
               </Link>
             </Button>
             <Button onClick={handleGenerate} disabled={loading}>
-              <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <RefreshCw
+                className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
               {routine ? 'Regenerate Routine' : 'Generate Daily Routine'}
             </Button>
           </div>
@@ -98,7 +85,7 @@ export default function RoutinePlannerPage() {
       )}
 
       {error && (
-        <Card className="border-destructive/50">
+        <Card role="alert" aria-live="assertive" className="border-destructive/50">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm text-destructive">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -112,7 +99,12 @@ export default function RoutinePlannerPage() {
       )}
 
       {loading && (
-        <div className="space-y-4">
+        <div
+          className="space-y-4"
+          role="status"
+          aria-live="polite"
+          aria-label="Generating personalized routine"
+        >
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-36 w-full" />
           <Skeleton className="h-36 w-full" />
@@ -128,7 +120,8 @@ export default function RoutinePlannerPage() {
             >
               <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span>
-                Fallback routine shown: forecast-based optimal windows could not be computed via Gemini right now.
+                Fallback routine shown: forecast-based optimal windows could not be computed via
+                Gemini right now.
               </span>
             </div>
           )}
@@ -137,12 +130,17 @@ export default function RoutinePlannerPage() {
             {routine.best_outdoor_window && (
               <Card className="border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-950/20">
                 <CardContent className="p-4 flex items-start gap-3">
-                  <Sun className="w-5 h-5 text-emerald-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <Sun
+                    className="w-5 h-5 text-emerald-600 mt-0.5 flex-shrink-0"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-400">
                       Relatively Lower-Pollution Window
                     </p>
-                    <p className="text-sm font-bold text-foreground mt-0.5">{routine.best_outdoor_window}</p>
+                    <p className="text-sm font-bold text-foreground mt-0.5">
+                      {routine.best_outdoor_window}
+                    </p>
                   </div>
                 </CardContent>
               </Card>
@@ -150,12 +148,17 @@ export default function RoutinePlannerPage() {
             {routine.worst_outdoor_period && (
               <Card className="border-orange-500/40 bg-orange-50/60 dark:bg-orange-950/20">
                 <CardContent className="p-4 flex items-start gap-3">
-                  <MoonStar className="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <MoonStar
+                    className="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-xs font-semibold uppercase text-orange-700 dark:text-orange-400">
                       Peak Exposure Period to Avoid
                     </p>
-                    <p className="text-sm font-bold text-foreground mt-0.5">{routine.worst_outdoor_period}</p>
+                    <p className="text-sm font-bold text-foreground mt-0.5">
+                      {routine.worst_outdoor_period}
+                    </p>
                   </div>
                 </CardContent>
               </Card>
@@ -167,7 +170,9 @@ export default function RoutinePlannerPage() {
               <CardTitle className="text-base">Overall Daily Guidance ({routine.date})</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground leading-relaxed">{routine.overall_advice}</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {routine.overall_advice}
+              </p>
             </CardContent>
           </Card>
 

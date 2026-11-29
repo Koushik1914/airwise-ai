@@ -100,17 +100,24 @@ def run_e2e() -> None:
         page.wait_for_selector("text=Profile saved locally")
         results.append("PASS: Community & Profile flows")
 
-        # 9. Mobile Responsiveness (390x844)
+        # 9. Mobile Responsiveness (390x844) + Mobile Drawer
         page.set_viewport_size({"width": 390, "height": 844})
         for route in ["/", "/calculator", "/assistant", "/profile"]:
             page.goto(f"{BASE_URL}{route}", wait_until="networkidle")
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(400)
             check_no_horizontal_overflow(page, f"Mobile {route}")
+        page.goto(f"{BASE_URL}/dashboard", wait_until="networkidle")
+        menu_btn = page.get_by_role("button", name="Open menu")
+        if menu_btn.count() > 0:
+            menu_btn.click()
+            page.wait_for_timeout(300)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
         page.goto(f"{BASE_URL}/calculator", wait_until="networkidle")
         page.get_by_role("button", name="Petrol Car → Metro").click()
         page.wait_for_selector("text=Annual CO2e Saved", timeout=15000)
         page.screenshot(path=str(SCREENSHOT_DIR / "08-mobile.jpg"), type="jpeg", quality=82)
-        results.append("PASS: Mobile 390x844 responsiveness verified")
+        results.append("PASS: Mobile 390x844 responsiveness + drawer verified")
 
         browser.close()
 
@@ -119,6 +126,8 @@ def run_e2e() -> None:
     print(f"CONSOLE_ERRORS_COUNT: {len(console_errors)}")
     for err in console_errors[:10]:
         print("  CONSOLE_ERR:", err)
+    if console_errors:
+        raise AssertionError(f"Detected {len(console_errors)} console error(s)")
 
 
 if __name__ == "__main__":

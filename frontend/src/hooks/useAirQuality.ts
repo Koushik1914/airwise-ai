@@ -36,67 +36,84 @@ export function useAirQuality(lat?: number, lon?: number) {
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
-  const fetchData = useCallback(async () => {
-    if (lat == null || lon == null) return
-    const aqKey = `aq_${lat}_${lon}`
-    const fcKey = `fc_${lat}_${lon}`
-    const histKey = `hist_${lat}_${lon}`
+  const fetchData = useCallback(
+    async (bypassCache = false) => {
+      if (lat == null || lon == null) return
+      const aqKey = `aq_${lat}_${lon}`
+      const fcKey = `fc_${lat}_${lon}`
+      const histKey = `hist_${lat}_${lon}`
 
-    const cachedAQ = getCached<AirQualityData>(aqKey)
-    const cachedFC = getCached<AirQualityForecast>(fcKey)
-    const cachedHist = getCached<AirQualityHistory>(histKey)
+      const cachedAQ = bypassCache ? null : getCached<AirQualityData>(aqKey)
+      const cachedFC = bypassCache ? null : getCached<AirQualityForecast>(fcKey)
+      const cachedHist = bypassCache ? null : getCached<AirQualityHistory>(histKey)
 
-    if (cachedAQ && cachedFC && cachedHist) {
-      setData(cachedAQ)
-      setForecast(cachedFC)
-      setHistory(cachedHist)
-      return
-    }
-
-    if (abortRef.current) abortRef.current.abort()
-    abortRef.current = new AbortController()
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      const [aqRes, fcRes, histRes] = await Promise.allSettled([
-        cachedAQ ? Promise.resolve(cachedAQ) : api.getCurrentAirQuality(lat, lon),
-        cachedFC ? Promise.resolve(cachedFC) : api.getForecast(lat, lon, 24),
-        cachedHist ? Promise.resolve(cachedHist) : api.getHistory(lat, lon, 24),
-      ])
-
-      if (aqRes.status === 'fulfilled') {
-        setCached(aqKey, aqRes.value)
-        setData(aqRes.value)
-      } else {
-        throw aqRes.reason
+      if (cachedAQ && cachedFC && cachedHist) {
+        setData(cachedAQ)
+        setForecast(cachedFC)
+        setHistory(cachedHist)
+        return
       }
 
-      if (fcRes.status === 'fulfilled') {
-        setCached(fcKey, fcRes.value)
-        setForecast(fcRes.value)
-      }
+      if (abortRef.current) abortRef.current.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
 
-      if (histRes.status === 'fulfilled') {
-        setCached(histKey, histRes.value)
-        setHistory(histRes.value)
+      setLoading(true)
+      setError(null)
+
+      try {
+        const [aqRes, fcRes, histRes] = await Promise.allSettled([
+          cachedAQ
+            ? Promise.resolve(cachedAQ)
+            : api.getCurrentAirQuality(lat, lon, controller.signal),
+          cachedFC ? Promise.resolve(cachedFC) : api.getForecast(lat, lon, 24, controller.signal),
+          cachedHist
+            ? Promise.resolve(cachedHist)
+            : api.getHistory(lat, lon, 24, controller.signal),
+        ])
+
+        if (controller.signal.aborted) return
+
+        if (aqRes.status === 'fulfilled') {
+          setCached(aqKey, aqRes.value)
+          setData(aqRes.value)
+        } else {
+          throw aqRes.reason
+        }
+
+        if (fcRes.status === 'fulfilled') {
+          setCached(fcKey, fcRes.value)
+          setForecast(fcRes.value)
+        }
+
+        if (histRes.status === 'fulfilled') {
+          setCached(histKey, histRes.value)
+          setHistory(histRes.value)
+        }
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') {
+          setError((e as Error).message || 'Failed to fetch air quality data')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') {
-        setError((e as Error).message || 'Failed to fetch air quality data')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [lat, lon])
+    },
+    [lat, lon]
+  )
 
   useEffect(() => {
-    fetchData()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) return fetchData()
+      return undefined
+    })
     return () => {
+      active = false
       abortRef.current?.abort()
     }
   }, [fetchData])
 
-  return { data, forecast, history, loading, error, refetch: fetchData }
+  return { data, forecast, history, loading, error, refetch: () => fetchData(true) }
 }

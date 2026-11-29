@@ -14,43 +14,73 @@ import type {
   Language,
 } from '../types'
 
+import { ApiError } from './errors'
+
 const API_BASE =
   import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '')
 
+const DEFAULT_TIMEOUT_MS = 30000
+
 async function fetchWithError<T>(url: string, options?: RequestInit): Promise<T> {
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 30000)
+  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
+
+  const callerSignal = options?.signal
+  const onCallerAbort = () => controller.abort()
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort()
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true })
+    }
+  }
+
   try {
     const res = await fetch(`${API_BASE}${url}`, {
       ...options,
       signal: controller.signal,
     })
-    clearTimeout(timeoutId)
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Request failed' }))
-      throw new Error(err.detail || `HTTP ${res.status}`)
+      const err = (await res.json().catch(() => ({ detail: 'Request failed' }))) as {
+        detail?: string
+      }
+      const message = err.detail || `HTTP ${res.status}`
+      throw new ApiError(message, res.status, message)
     }
-    return res.json() as Promise<T>
-  } catch (e) {
+    return (await res.json()) as Promise<T>
+  } finally {
     clearTimeout(timeoutId)
-    throw e
+    callerSignal?.removeEventListener('abort', onCallerAbort)
   }
 }
 
 export const api = {
-  health: () => fetchWithError<{ status: string; version: string; timestamp: string }>('/health'),
+  health: (signal?: AbortSignal) =>
+    fetchWithError<{ status: string; version: string; timestamp: string }>('/health', { signal }),
 
-  searchLocations: (q: string) =>
-    fetchWithError<LocationResult[]>(`/api/locations/search?q=${encodeURIComponent(q)}`),
+  searchLocations: (q: string, signal?: AbortSignal) =>
+    fetchWithError<LocationResult[]>(`/api/locations/search?q=${encodeURIComponent(q)}`, {
+      signal,
+    }),
 
-  getCurrentAirQuality: (lat: number, lon: number) =>
-    fetchWithError<AirQualityData>(`/api/air-quality/current?lat=${lat}&lon=${lon}`),
+  getCurrentAirQuality: (lat: number, lon: number, signal?: AbortSignal) =>
+    fetchWithError<AirQualityData>(`/api/air-quality/current?lat=${lat}&lon=${lon}`, { signal }),
 
-  getForecast: (lat: number, lon: number, hours = 24) =>
-    fetchWithError<AirQualityForecast>(`/api/air-quality/forecast?lat=${lat}&lon=${lon}&hours=${hours}`),
+  getForecast: (lat: number, lon: number, hours = 24, signal?: AbortSignal) =>
+    fetchWithError<AirQualityForecast>(
+      `/api/air-quality/forecast?lat=${lat}&lon=${lon}&hours=${hours}`,
+      {
+        signal,
+      }
+    ),
 
-  getHistory: (lat: number, lon: number, hours = 24) =>
-    fetchWithError<AirQualityHistory>(`/api/air-quality/history?lat=${lat}&lon=${lon}&hours=${hours}`),
+  getHistory: (lat: number, lon: number, hours = 24, signal?: AbortSignal) =>
+    fetchWithError<AirQualityHistory>(
+      `/api/air-quality/history?lat=${lat}&lon=${lon}&hours=${hours}`,
+      {
+        signal,
+      }
+    ),
 
   chat: (body: ChatRequest) =>
     fetchWithError<ChatResponse>('/api/assistant/chat', {
@@ -71,11 +101,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  getIndoorRecommendations: (body: {
-    profile: UserProfile
-    latitude: number
-    longitude: number
-  }) =>
+  getIndoorRecommendations: (body: { profile: UserProfile; latitude: number; longitude: number }) =>
     fetchWithError<IndoorRecommendation[]>('/api/indoor/recommendations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

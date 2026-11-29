@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Menu, X, MapPin, Moon, Sun } from 'lucide-react'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { Badge } from '@/components/ui/badge'
 import { getAQICategory } from '@/lib/utils'
 import LocationSearch from '@/components/location/LocationSearch'
@@ -12,11 +12,21 @@ interface HeaderProps {
 }
 
 export default function Header({ pageTitle, onMobileMenuToggle, mobileMenuOpen }: HeaderProps) {
-  const { airQuality, selectedLocation, setSelectedLocation, setAirQuality, theme, toggleTheme } = useApp()
+  const { airQuality, selectedLocation, setSelectedLocation, setAirQuality, theme, toggleTheme } =
+    useApp()
   const [showSearch, setShowSearch] = useState(false)
 
   const aqi = airQuality?.overall_aqi
   const aqiInfo = aqi != null ? getAQICategory(aqi) : null
+
+  useEffect(() => {
+    if (!showSearch) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSearch(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showSearch])
 
   return (
     <header className="bg-white dark:bg-gray-900 border-b border-border px-4 py-3 flex items-center gap-3 sticky top-0 z-30">
@@ -39,17 +49,19 @@ export default function Header({ pageTitle, onMobileMenuToggle, mobileMenuOpen }
       <div className="hidden sm:flex items-center gap-2">
         {selectedLocation ? (
           <button
-            onClick={() => setShowSearch(s => !s)}
+            onClick={() => setShowSearch((s) => !s)}
             className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
             aria-label="Change location"
+            aria-expanded={showSearch}
           >
             <MapPin className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span className="max-w-[150px] truncate">{selectedLocation.name}</span>
           </button>
         ) : (
           <button
-            onClick={() => setShowSearch(s => !s)}
+            onClick={() => setShowSearch((s) => !s)}
             className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 hover:underline"
+            aria-expanded={showSearch}
           >
             <MapPin className="w-4 h-4" aria-hidden="true" />
             Set location
@@ -81,7 +93,11 @@ export default function Header({ pageTitle, onMobileMenuToggle, mobileMenuOpen }
         <div className="absolute top-full right-4 mt-1 w-80 z-50 bg-white dark:bg-gray-900 border border-border rounded-lg shadow-lg p-3">
           <LocationSearch
             onSelect={(loc) => {
-              setSelectedLocation({ lat: loc.latitude, lon: loc.longitude, name: loc.name || loc.formatted_address })
+              setSelectedLocation({
+                lat: loc.latitude,
+                lon: loc.longitude,
+                name: loc.name || loc.formatted_address,
+              })
               setAirQuality(null)
               setShowSearch(false)
             }}

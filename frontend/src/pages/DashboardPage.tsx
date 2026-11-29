@@ -21,18 +21,20 @@ import AQIBadge from '@/components/air-quality/AQIBadge'
 import PollutantCard from '@/components/air-quality/PollutantCard'
 import AQIChart from '@/components/air-quality/AQIChart'
 import HealthRecommendations from '@/components/air-quality/HealthRecommendations'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { useAirQuality } from '@/hooks/useAirQuality'
 import { useLocation as useBrowserLocation } from '@/hooks/useLocation'
+import { DEFAULT_LOCATION, selectPrimaryIndex } from '@/lib/constants'
 import { getTranslations } from '@/i18n/translations'
-
-const DEFAULT_CITY = { lat: 28.6139, lon: 77.209, name: 'New Delhi, India' }
 
 export default function DashboardPage() {
   const { selectedLocation, setSelectedLocation, setAirQuality, userProfile, language } = useApp()
   const t = getTranslations(language)
-  const activeLoc = selectedLocation || DEFAULT_CITY
-  const { data, forecast, history, loading, error, refetch } = useAirQuality(activeLoc.lat, activeLoc.lon)
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
+  const { data, forecast, history, loading, error, refetch } = useAirQuality(
+    activeLoc.lat,
+    activeLoc.lon
+  )
   const {
     requestLocation,
     location: gpsLoc,
@@ -43,7 +45,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!selectedLocation) {
-      setSelectedLocation(DEFAULT_CITY)
+      setSelectedLocation(DEFAULT_LOCATION)
     }
   }, [selectedLocation, setSelectedLocation])
 
@@ -63,19 +65,12 @@ export default function DashboardPage() {
     }
   }, [gpsLoc, gpsName, setSelectedLocation])
 
-  const primaryIndex =
-    data?.indexes.find((i) => i.code === 'us_aqi') ||
-    data?.indexes.find((i) => i.code === 'ind_cpcb') ||
-    data?.indexes.find((i) => i.code === 'european_aqi') ||
-    data?.indexes[0]
+  const primaryIndex = selectPrimaryIndex(data?.indexes)
 
   const bestForecastHour = forecast?.forecast_hours
     .map((h) => ({
       time: h.date_time,
-      aqi:
-        (h.indexes.find((i) => i.code === 'us_aqi') ||
-          h.indexes.find((i) => i.code === 'ind_cpcb') ||
-          h.indexes[0])?.aqi ?? null,
+      aqi: selectPrimaryIndex(h.indexes)?.aqi ?? null,
     }))
     .filter((h) => h.aqi != null)
     .sort((a, b) => (a.aqi ?? 999) - (b.aqi ?? 999))[0]
@@ -106,8 +101,16 @@ export default function DashboardPage() {
               <LocateFixed className="w-4 h-4 mr-2" aria-hidden="true" />
               {gpsLoading ? 'Locating...' : t.use_my_location}
             </Button>
-            <Button variant="outline" onClick={refetch} disabled={loading} aria-label="Refresh air quality data">
-              <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <Button
+              variant="outline"
+              onClick={refetch}
+              disabled={loading}
+              aria-label="Refresh air quality data"
+            >
+              <RefreshCw
+                className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
               Refresh
             </Button>
           </div>
@@ -124,9 +127,14 @@ export default function DashboardPage() {
         <Card className="border-destructive/50 bg-destructive/5">
           <CardContent className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 flex-shrink-0" aria-hidden="true" />
+              <AlertTriangle
+                className="w-5 h-5 text-destructive mt-0.5 flex-shrink-0"
+                aria-hidden="true"
+              />
               <div>
-                <p className="font-semibold text-sm text-foreground">Unable to fetch live air quality data</p>
+                <p className="font-semibold text-sm text-foreground">
+                  Unable to fetch live air quality data
+                </p>
                 <p className="text-xs text-muted-foreground mt-0.5">{error}</p>
               </div>
             </div>
@@ -192,7 +200,9 @@ export default function DashboardPage() {
                   <span>·</span>
                   <span>
                     <strong>Available Standards:</strong>{' '}
-                    {data.indexes.map((i) => `${i.display_name || i.code} (${i.aqi ?? 'N/A'})`).join(' | ')}
+                    {data.indexes
+                      .map((i) => `${i.display_name || i.code} (${i.aqi ?? 'N/A'})`)
+                      .join(' | ')}
                   </span>
                   <span>·</span>
                   <span>
@@ -218,7 +228,11 @@ export default function DashboardPage() {
                     <strong className="text-emerald-800 dark:text-emerald-300">
                       Relatively Lower-Pollution Window:
                     </strong>{' '}
-                    Around {new Date(bestForecastHour.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{' '}
+                    Around{' '}
+                    {new Date(bestForecastHour.time).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}{' '}
                     (Est. AQI {bestForecastHour.aqi})
                   </div>
                 )}
@@ -253,7 +267,9 @@ export default function DashboardPage() {
               Pollutant Concentrations
             </h2>
             {data.pollutants.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No individual pollutant measurements returned for this coordinate.</p>
+              <p className="text-sm text-muted-foreground">
+                No individual pollutant measurements returned for this coordinate.
+              </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.pollutants.map((p) => (

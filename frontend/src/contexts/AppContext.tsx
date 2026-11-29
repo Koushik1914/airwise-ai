@@ -1,26 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import type { UserProfile, AirQualityData, Language } from '../types'
-
-interface SelectedLocation {
-  lat: number
-  lon: number
-  name: string
-}
-
-interface AppContextValue {
-  userProfile: UserProfile | null
-  setUserProfile: (profile: UserProfile | null) => void
-  selectedLocation: SelectedLocation | null
-  setSelectedLocation: (loc: SelectedLocation | null) => void
-  airQuality: AirQualityData | null
-  setAirQuality: (data: AirQualityData | null) => void
-  theme: 'light' | 'dark'
-  toggleTheme: () => void
-  language: Language
-  setLanguage: (lang: Language) => void
-}
-
-const AppContext = createContext<AppContextValue | null>(null)
+import { AppContext, type SelectedLocation } from './appContextStore'
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userProfile, setUserProfileState] = useState<UserProfile | null>(() => {
@@ -54,7 +34,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem('airwise_language')
-      if (saved === 'en' || saved === 'hi' || saved === 'te' || saved === 'ta') return saved as Language
+      if (saved === 'en' || saved === 'hi' || saved === 'te' || saved === 'ta')
+        return saved as Language
     } catch {}
     return 'en'
   })
@@ -87,7 +68,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const toggleTheme = useCallback(() => {
-    setTheme(t => t === 'light' ? 'dark' : 'light')
+    setTheme((t) => (t === 'light' ? 'dark' : 'light'))
   }, [])
 
   const setLanguage = useCallback((lang: Language) => {
@@ -96,20 +77,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <AppContext.Provider value={{
-      userProfile, setUserProfile,
-      selectedLocation, setSelectedLocation,
-      airQuality, setAirQuality,
-      theme, toggleTheme,
-      language, setLanguage,
-    }}>
+    <AppContext.Provider
+      value={{
+        userProfile,
+        setUserProfile,
+        selectedLocation,
+        setSelectedLocation,
+        airQuality,
+        setAirQuality,
+        theme,
+        toggleTheme,
+        language,
+        setLanguage,
+      }}
+    >
       {children}
     </AppContext.Provider>
   )
-}
-
-export function useApp() {
-  const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useApp must be used within AppProvider')
-  return ctx
 }

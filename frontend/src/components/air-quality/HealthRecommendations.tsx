@@ -26,7 +26,9 @@ export default function HealthRecommendations({ recommendations }: HealthRecomme
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
-          Monitor live AQI before planning strenuous outdoor activity, keep indoor spaces ventilated during lower-pollution periods, and consult a healthcare professional if you experience respiratory discomfort.
+          Monitor live AQI before planning strenuous outdoor activity, keep indoor spaces ventilated
+          during lower-pollution periods, and consult a healthcare professional if you experience
+          respiratory discomfort.
         </CardContent>
       </Card>
     )

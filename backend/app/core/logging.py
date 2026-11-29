@@ -95,5 +95,5 @@ class RequestIdFilter(logging.Filter):
         self.request_id = request_id
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = self.request_id  # type: ignore[attr-defined]
+        setattr(record, "request_id", self.request_id)
         return True

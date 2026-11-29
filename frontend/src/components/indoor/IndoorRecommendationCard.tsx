@@ -22,7 +22,9 @@ export default function IndoorRecommendationCard({ item }: IndoorRecommendationC
       <CardContent className="p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-semibold text-base text-foreground">{item.title}</h3>
-          <Badge className={`${PRIORITY_STYLES[item.priority] || ''} border-transparent capitalize`}>
+          <Badge
+            className={`${PRIORITY_STYLES[item.priority] || ''} border-transparent capitalize`}
+          >
             {item.priority} priority
           </Badge>
         </div>
@@ -51,7 +53,10 @@ export default function IndoorRecommendationCard({ item }: IndoorRecommendationC
             <ul className="mt-2.5 space-y-1.5">
               {item.implementation_steps.map((step, i) => (
                 <li key={i} className="flex items-start gap-2 text-xs text-foreground/90">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <CheckCircle2
+                    className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{step}</span>
                 </li>
               ))}

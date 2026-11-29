@@ -3,36 +3,20 @@ import { Users, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import ActionChecklist from '@/components/community/ActionChecklist'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
+import { COMMUNITY_TYPES, DEFAULT_LOCATION, DEFAULT_USER_PROFILE } from '@/lib/constants'
 import { api } from '@/services/api'
-import type { Recommendation, UserProfile } from '@/types'
-
-const COMMUNITY_TYPES = [
-  { value: 'residential', label: 'Residential Neighbourhood' },
-  { value: 'apartment_association', label: 'Apartment Association (RWA)' },
-  { value: 'school', label: 'School & Parent Community' },
-  { value: 'office', label: 'Office & Workplace' },
-  { value: 'local_commuters', label: 'Local Commuters Group' },
-]
-
-const DEFAULT_PROFILE: UserProfile = {
-  city: 'New Delhi',
-  household_size: 4,
-  age_groups: ['adult'],
-  has_children: false,
-  has_elderly: false,
-  respiratory_sensitivity: false,
-  transport_mode: 'petrol_car',
-  outdoor_exercise: true,
-  indoor_cooking: 'moderate',
-  has_air_purifier: false,
-  budget_preference: 'medium',
-  sustainability_goals: [],
-  language: 'en',
-}
+import { toUserErrorMessage } from '@/services/errors'
+import type { Recommendation } from '@/types'
 
 export default function CommunityPage() {
   const { userProfile, selectedLocation, language } = useApp()
@@ -41,28 +25,35 @@ export default function CommunityPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi' }
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
 
   const fetchActions = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const res = await api.getCommunityRecommendations({
-        profile: { ...(userProfile || DEFAULT_PROFILE), city: activeLoc.name, language },
+        profile: { ...(userProfile || DEFAULT_USER_PROFILE), city: activeLoc.name, language },
         latitude: activeLoc.lat,
         longitude: activeLoc.lon,
         community_type: communityType,
       })
       setActions(res)
     } catch (e) {
-      setError((e as Error).message || 'Could not load community recommendations.')
+      setError(toUserErrorMessage(e, 'Could not load community recommendations.'))
     } finally {
       setLoading(false)
     }
   }, [communityType, userProfile, activeLoc.lat, activeLoc.lon, activeLoc.name, language])
 
   useEffect(() => {
-    fetchActions()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) return fetchActions()
+      return undefined
+    })
+    return () => {
+      active = false
+    }
   }, [fetchActions])
 
   return (
@@ -75,7 +66,8 @@ export default function CommunityPage() {
               Community Sustainability Action Center
             </CardTitle>
             <CardDescription className="mt-1">
-              Collective local initiatives for <strong>{activeLoc.name}</strong> generated with Gemini.
+              Collective local initiatives for <strong>{activeLoc.name}</strong> generated with
+              Gemini.
             </CardDescription>
           </div>
 
@@ -92,15 +84,26 @@ export default function CommunityPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={fetchActions} disabled={loading} aria-label="Refresh community actions">
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <Button
+              variant="outline"
+              onClick={fetchActions}
+              disabled={loading}
+              aria-label="Refresh community actions"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
             </Button>
           </div>
         </CardHeader>
       </Card>
 
       {error && (
-        <div role="alert" className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-sm text-destructive flex items-center gap-2">
+        <div
+          role="alert"
+          className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-sm text-destructive flex items-center gap-2"
+        >
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -131,7 +134,10 @@ export default function CommunityPage() {
                   <ul className="space-y-1.5 pt-1">
                     {act.action_steps.map((step, sIdx) => (
                       <li key={sIdx} className="flex items-start gap-2 text-xs text-foreground/90">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>{step}</span>
                       </li>
                     ))}

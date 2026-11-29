@@ -8,7 +8,7 @@ interface TransportSelectorProps {
   idPrefix?: string
 }
 
-export const TRANSPORT_OPTIONS: { value: TransportMode; label: string; icon: typeof Car }[] = [
+const TRANSPORT_OPTIONS: { value: TransportMode; label: string; icon: typeof Car }[] = [
   { value: 'petrol_car', label: 'Petrol Car', icon: Car },
   { value: 'diesel_car', label: 'Diesel Car', icon: Car },
   { value: 'motorcycle', label: 'Motorcycle', icon: Bike },
@@ -21,7 +21,12 @@ export const TRANSPORT_OPTIONS: { value: TransportMode; label: string; icon: typ
   { value: 'walking', label: 'Walking', icon: Footprints },
 ]
 
-export default function TransportSelector({ value, onChange, label, idPrefix = 'transport' }: TransportSelectorProps) {
+export default function TransportSelector({
+  value,
+  onChange,
+  label,
+  idPrefix = 'transport',
+}: TransportSelectorProps) {
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium text-foreground">{label}</legend>

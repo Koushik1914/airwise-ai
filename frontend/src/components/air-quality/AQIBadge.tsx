@@ -30,7 +30,9 @@ export default function AQIBadge({ aqi, category, standardName, size = 'lg' }: A
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${info.bgColor} ${info.textColor}`}
       >
         <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>AQI {aqi} · {displayCategory}</span>
+        <span>
+          AQI {aqi} · {displayCategory}
+        </span>
       </span>
     )
   }

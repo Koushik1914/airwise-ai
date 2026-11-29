@@ -5,24 +5,16 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import ChatMessage from '@/components/assistant/ChatMessage'
 import ChatInput from '@/components/assistant/ChatInput'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { useAirQuality } from '@/hooks/useAirQuality'
+import { DEFAULT_LOCATION, QUICK_QUESTIONS } from '@/lib/constants'
 import { api } from '@/services/api'
+import { toUserErrorMessage } from '@/services/errors'
 import type { ChatMessage as ChatMessageType } from '@/types'
-
-const QUICK_QUESTIONS = [
-  'Is it advisable to exercise outdoors this evening?',
-  'When should I ventilate my home?',
-  'How can I reduce indoor pollution without buying an expensive purifier?',
-  'What precautions should elderly family members take?',
-  'How can children manage severe winter smog?',
-  'What is a sustainable alternative to my daily car commute?',
-  'What community-level actions can reduce local emissions?',
-]
 
 export default function AssistantPage() {
   const { airQuality, setAirQuality, selectedLocation, userProfile, language } = useApp()
-  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi, India' }
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
   const { data: fetchedAQ } = useAirQuality(
     airQuality ? undefined : activeLoc.lat,
     airQuality ? undefined : activeLoc.lon
@@ -73,7 +65,7 @@ export default function AssistantPage() {
       setIsFallback(res.is_fallback)
       setMessages([...nextHistory, { role: 'assistant', content: res.response }])
     } catch (e) {
-      setError((e as Error).message || 'Could not reach the assistant.')
+      setError(toUserErrorMessage(e, 'Could not reach the assistant.'))
     } finally {
       setLoading(false)
     }
@@ -120,13 +112,17 @@ export default function AssistantPage() {
         >
           <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>
-            Rule-based fallback mode active (Gemini API key unavailable or rate-limited). Guidance is based on verified environmental rules.
+            Rule-based fallback mode active (Gemini API key unavailable or rate-limited). Guidance
+            is based on verified environmental rules.
           </span>
         </div>
       )}
 
       {/* Quick Prompt Chips */}
-      <div className="py-3 flex gap-2 overflow-x-auto no-scrollbar" aria-label="Suggested questions">
+      <div
+        className="py-3 flex gap-2 overflow-x-auto no-scrollbar"
+        aria-label="Suggested questions"
+      >
         {QUICK_QUESTIONS.map((q) => (
           <button
             key={q}
@@ -143,12 +139,16 @@ export default function AssistantPage() {
 
       {/* Messages */}
       <Card className="flex-1 overflow-hidden flex flex-col">
-        <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
+        <CardContent
+          className="flex-1 overflow-y-auto p-4 space-y-4"
+          aria-live="polite"
+          aria-label="Conversation transcript"
+        >
           {messages.map((m, idx) => (
             <ChatMessage key={idx} message={m} />
           ))}
           {loading && (
-            <div className="text-xs text-muted-foreground animate-pulse pl-11">
+            <div role="status" className="text-xs text-muted-foreground animate-pulse pl-11">
               AirWise AI is analyzing your local air quality and household profile...
             </div>
           )}
@@ -161,7 +161,12 @@ export default function AssistantPage() {
         </CardContent>
 
         <div className="border-t border-border p-3 bg-card">
-          <ChatInput value={input} onChange={setInput} onSend={() => sendMessage()} loading={loading} />
+          <ChatInput
+            value={input}
+            onChange={setInput}
+            onSend={() => sendMessage()}
+            loading={loading}
+          />
         </div>
       </Card>
     </div>

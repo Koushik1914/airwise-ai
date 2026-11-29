@@ -167,3 +167,121 @@ def test_routine_and_indoor_endpoints_mocked() -> None:
     assert len(r1.json()["activities"]) == 1
     assert r2.status_code == 200
     assert r2.json()[0]["category"] == "no_cost"
+
+
+def test_security_headers_and_oversized_request_rejected() -> None:
+    resp = client.get("/health")
+    assert resp.headers["Content-Security-Policy"].startswith("default-src 'self'")
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "camera=()" in resp.headers["Permissions-Policy"]
+
+    huge_payload = '{"message": "' + ("a" * 70_000) + '"}'
+    big = client.post(
+        "/api/assistant/chat",
+        content=huge_payload,
+        headers={"Content-Type": "application/json", "Content-Length": str(len(huge_payload))},
+    )
+    assert big.status_code == 413
+
+
+def test_air_quality_forecast_and_service_unavailable_paths() -> None:
+    from app.core.exceptions import AirQualityUnavailableError
+
+    safe_client = TestClient(app, raise_server_exceptions=False)
+    mock_fc = AirQualityForecast(location_name="Delhi", latitude=28.6, longitude=77.2, forecast_hours=[])
+    with patch("app.services.air_quality.get_forecast", new=AsyncMock(return_value=mock_fc)):
+        ok = client.get("/api/air-quality/forecast?lat=28.6&lon=77.2&hours=24")
+    assert ok.status_code == 200
+
+    with patch(
+        "app.services.air_quality.get_current_conditions",
+        new=AsyncMock(side_effect=AirQualityUnavailableError("Upstream down")),
+    ):
+        err_cur = client.get("/api/air-quality/current?lat=28.6&lon=77.2")
+    assert err_cur.status_code == 503
+
+    with patch(
+        "app.services.air_quality.get_forecast",
+        new=AsyncMock(side_effect=RuntimeError("boom")),
+    ):
+        err_fc = safe_client.get("/api/air-quality/forecast?lat=28.6&lon=77.2")
+    assert err_fc.status_code == 500
+
+
+def test_location_search_and_error_fallbacks() -> None:
+    safe_client = TestClient(app, raise_server_exceptions=False)
+    with patch("app.services.geocoding.search_locations", new=AsyncMock(side_effect=RuntimeError("geo down"))):
+        geo_err = client.get("/api/locations/search?q=Delhi")
+    assert geo_err.status_code == 503
+
+    # Assistant error path -> 503
+    with patch("app.services.gemini_service.generate_chat_response", new=AsyncMock(side_effect=RuntimeError("fail"))):
+        chat_err = safe_client.post("/api/assistant/chat", json={"message": "hello"})
+    assert chat_err.status_code == 503
+
+    # Impact explanation fallback when explain_impact raises
+    with patch("app.services.gemini_service.explain_impact", new=AsyncMock(side_effect=RuntimeError("fail"))):
+        imp = client.post(
+            "/api/impact/calculate",
+            json={
+                "calculation": {
+                    "current_mode": "petrol_car",
+                    "alternative_mode": "metro",
+                    "daily_distance_km": 10,
+                    "travel_days_per_month": 20,
+                }
+            },
+        )
+    assert imp.status_code == 200
+    assert "annual" in imp.json()["explanation"].lower()
+
+
+def test_context_service_degrades_gracefully_on_errors() -> None:
+    from app.core.exceptions import AirQualityUnavailableError
+
+    safe_client = TestClient(app, raise_server_exceptions=False)
+    profile_payload = {"city": "Delhi", "household_size": 2}
+    with (
+        patch(
+            "app.services.air_quality.get_current_conditions",
+            new=AsyncMock(side_effect=AirQualityUnavailableError("AQ err")),
+        ),
+        patch(
+            "app.services.air_quality.get_forecast",
+            new=AsyncMock(side_effect=AirQualityUnavailableError("FC err")),
+        ),
+        patch("app.services.gemini_service._get_client", return_value=None),
+    ):
+        r1 = client.post(
+            "/api/routine/generate",
+            json={"profile": profile_payload, "latitude": 28.6, "longitude": 77.2},
+        )
+        r2 = client.post(
+            "/api/indoor/recommendations",
+            json={"profile": profile_payload, "latitude": 28.6, "longitude": 77.2},
+        )
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+
+    # Gemini exception in routine/indoor/community returns clean 500
+    with (
+        patch(
+            "app.services.air_quality.get_current_conditions",
+            new=AsyncMock(side_effect=AirQualityUnavailableError("AQ")),
+        ),
+        patch("app.services.air_quality.get_forecast", new=AsyncMock(side_effect=AirQualityUnavailableError("FC"))),
+        patch("app.services.gemini_service.generate_daily_routine", new=AsyncMock(side_effect=RuntimeError("oops"))),
+        patch(
+            "app.services.gemini_service.generate_indoor_recommendations",
+            new=AsyncMock(side_effect=RuntimeError("oops")),
+        ),
+        patch(
+            "app.services.gemini_service.generate_community_actions",
+            new=AsyncMock(side_effect=RuntimeError("oops")),
+        ),
+    ):
+        coords_body = {"profile": profile_payload, "latitude": 28.6, "longitude": 77.2}
+        assert safe_client.post("/api/routine/generate", json=coords_body).status_code == 500
+        assert safe_client.post("/api/indoor/recommendations", json=coords_body).status_code == 500
+        assert safe_client.post("/api/community/recommendations", json=coords_body).status_code == 500

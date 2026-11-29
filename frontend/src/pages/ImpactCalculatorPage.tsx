@@ -7,13 +7,16 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import TransportSelector from '@/components/impact/TransportSelector'
 import EmissionComparison from '@/components/impact/EmissionComparison'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { api } from '@/services/api'
+import { toUserErrorMessage } from '@/services/errors'
 import type { ImpactCalculationResult, TransportMode } from '@/types'
 
 export default function ImpactCalculatorPage() {
   const { userProfile, language } = useApp()
-  const [currentMode, setCurrentMode] = useState<TransportMode>(userProfile?.transport_mode || 'petrol_car')
+  const [currentMode, setCurrentMode] = useState<TransportMode>(
+    userProfile?.transport_mode || 'petrol_car'
+  )
   const [alternativeMode, setAlternativeMode] = useState<TransportMode>('metro')
   const [dailyDistance, setDailyDistance] = useState<number>(userProfile?.commute_distance_km || 15)
   const [travelDays, setTravelDays] = useState<number>(22)
@@ -23,12 +26,31 @@ export default function ImpactCalculatorPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const distanceInvalid =
+    !Number.isFinite(dailyDistance) || dailyDistance <= 0 || dailyDistance > 500
+  const daysInvalid = !Number.isFinite(travelDays) || travelDays < 1 || travelDays > 31
+  const occupancyInvalid = !Number.isFinite(occupancy) || occupancy < 1 || occupancy > 8
+  const hasValidationError = distanceInvalid || daysInvalid || occupancyInvalid
+
   const runCalculation = async (overrides?: {
     current?: TransportMode
     alt?: TransportMode
     dist?: number
     occ?: number
   }) => {
+    const distToUse = overrides?.dist ?? dailyDistance
+    const occToUse = overrides?.occ ?? occupancy
+    if (
+      distToUse <= 0 ||
+      distToUse > 500 ||
+      travelDays < 1 ||
+      travelDays > 31 ||
+      occToUse < 1 ||
+      occToUse > 8
+    ) {
+      setError('Please enter valid commute parameters within the shown ranges.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -36,16 +58,16 @@ export default function ImpactCalculatorPage() {
         calculation: {
           current_mode: overrides?.current ?? currentMode,
           alternative_mode: overrides?.alt ?? alternativeMode,
-          daily_distance_km: overrides?.dist ?? dailyDistance,
+          daily_distance_km: distToUse,
           travel_days_per_month: travelDays,
-          vehicle_occupancy: overrides?.occ ?? occupancy,
+          vehicle_occupancy: occToUse,
         },
         language,
       })
       setResult(res.result)
       setExplanation(res.explanation)
     } catch (e) {
-      setError((e as Error).message || 'Calculation failed.')
+      setError(toUserErrorMessage(e, 'Calculation failed.'))
     } finally {
       setLoading(false)
     }
@@ -60,7 +82,8 @@ export default function ImpactCalculatorPage() {
             Sustainable Transport &amp; CO2e Impact Calculator
           </CardTitle>
           <CardDescription>
-            Deterministic operational emission calculations using DEFRA 2024, UITP 2023 &amp; IPCC AR6 benchmarks, explained in plain language by Gemini.
+            Deterministic operational emission calculations using DEFRA 2024, UITP 2023 &amp; IPCC
+            AR6 benchmarks, explained in plain language by Gemini.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -132,8 +155,16 @@ export default function ImpactCalculatorPage() {
                 max={500}
                 step={0.5}
                 value={dailyDistance}
-                onChange={(e) => setDailyDistance(Math.max(1, Number(e.target.value)))}
+                aria-invalid={distanceInvalid}
+                aria-describedby="daily-dist-hint"
+                onChange={(e) => setDailyDistance(Number(e.target.value))}
               />
+              <p
+                id="daily-dist-hint"
+                className={`text-xs ${distanceInvalid ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
+              >
+                {distanceInvalid ? 'Must be between 0.1 and 500 km.' : 'Valid range: 1–500 km/day'}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="travel-days">Travel Days / Month</Label>
@@ -143,8 +174,16 @@ export default function ImpactCalculatorPage() {
                 min={1}
                 max={31}
                 value={travelDays}
-                onChange={(e) => setTravelDays(Math.min(31, Math.max(1, Number(e.target.value))))}
+                aria-invalid={daysInvalid}
+                aria-describedby="travel-days-hint"
+                onChange={(e) => setTravelDays(Number(e.target.value))}
               />
+              <p
+                id="travel-days-hint"
+                className={`text-xs ${daysInvalid ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
+              >
+                {daysInvalid ? 'Must be between 1 and 31 days.' : 'Valid range: 1–31 days/month'}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="occupancy">Vehicle Occupancy (persons)</Label>
@@ -154,44 +193,70 @@ export default function ImpactCalculatorPage() {
                 min={1}
                 max={8}
                 value={occupancy}
-                onChange={(e) => setOccupancy(Math.min(8, Math.max(1, Number(e.target.value))))}
+                aria-invalid={occupancyInvalid}
+                aria-describedby="occupancy-hint"
+                onChange={(e) => setOccupancy(Number(e.target.value))}
               />
+              <p
+                id="occupancy-hint"
+                className={`text-xs ${occupancyInvalid ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
+              >
+                {occupancyInvalid ? 'Must be between 1 and 8 persons.' : 'Valid range: 1–8 persons'}
+              </p>
             </div>
           </div>
 
-          <Button onClick={() => runCalculation()} disabled={loading} size="lg">
+          <Button
+            onClick={() => runCalculation()}
+            disabled={loading || hasValidationError}
+            size="lg"
+          >
             {loading ? 'Calculating...' : 'Calculate Environmental Impact'}
           </Button>
         </CardContent>
       </Card>
 
       {error && (
-        <div role="alert" className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-sm text-destructive flex items-center gap-2">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-sm text-destructive flex items-center gap-2"
+        >
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {result && (
-        <div className="space-y-6">
+        <div
+          className="space-y-6"
+          aria-live="polite"
+          aria-label="Environmental impact calculation results"
+        >
           {/* KPI Summary Cards */}
           <div className="grid gap-4 sm:grid-cols-4">
             <Card>
               <CardContent className="p-4">
                 <p className="text-xs text-muted-foreground">Annual CO2e Saved</p>
-                <p className="text-2xl font-extrabold text-emerald-600 mt-1">{result.annual_savings_kg} kg</p>
+                <p className="text-2xl font-extrabold text-emerald-600 mt-1">
+                  {result.annual_savings_kg} kg
+                </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
                 <p className="text-xs text-muted-foreground">Monthly CO2e Saved</p>
-                <p className="text-2xl font-extrabold text-foreground mt-1">{result.monthly_savings_kg} kg</p>
+                <p className="text-2xl font-extrabold text-foreground mt-1">
+                  {result.monthly_savings_kg} kg
+                </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
                 <p className="text-xs text-muted-foreground">Emission Reduction</p>
-                <p className="text-2xl font-extrabold text-teal-600 mt-1">{result.percentage_reduction}%</p>
+                <p className="text-2xl font-extrabold text-teal-600 mt-1">
+                  {result.percentage_reduction}%
+                </p>
               </CardContent>
             </Card>
             <Card>
@@ -245,7 +310,9 @@ export default function ImpactCalculatorPage() {
                 ))}
               </ul>
               <p className="p-3 rounded bg-muted text-foreground/80">
-                <strong>Important Note:</strong> {result.disclaimer} Reducing CO2e lowers greenhouse gas emissions and tailpipe exhaust over time, but individual commute switches do not directly translate to an immediate equivalent drop in citywide AQI.
+                <strong>Important Note:</strong> {result.disclaimer} Reducing CO2e lowers greenhouse
+                gas emissions and tailpipe exhaust over time, but individual commute switches do not
+                directly translate to an immediate equivalent drop in citywide AQI.
               </p>
             </CardContent>
           </Card>

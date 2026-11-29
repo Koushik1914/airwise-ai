@@ -5,25 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import IndoorRecommendationCard from '@/components/indoor/IndoorRecommendationCard'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
+import { DEFAULT_LOCATION, DEFAULT_USER_PROFILE } from '@/lib/constants'
 import { api } from '@/services/api'
-import type { IndoorRecommendation, UserProfile } from '@/types'
-
-const FALLBACK_PROFILE: UserProfile = {
-  city: 'New Delhi',
-  household_size: 4,
-  age_groups: ['adult'],
-  has_children: false,
-  has_elderly: false,
-  respiratory_sensitivity: false,
-  transport_mode: 'petrol_car',
-  outdoor_exercise: true,
-  indoor_cooking: 'moderate',
-  has_air_purifier: false,
-  budget_preference: 'medium',
-  sustainability_goals: [],
-  language: 'en',
-}
+import { toUserErrorMessage } from '@/services/errors'
+import type { IndoorRecommendation } from '@/types'
 
 export default function IndoorAdvisorPage() {
   const { userProfile, selectedLocation, language } = useApp()
@@ -31,27 +17,34 @@ export default function IndoorAdvisorPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const activeLoc = selectedLocation || { lat: 28.6139, lon: 77.209, name: 'New Delhi' }
+  const activeLoc = selectedLocation || DEFAULT_LOCATION
 
   const loadRecommendations = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const res = await api.getIndoorRecommendations({
-        profile: { ...(userProfile || FALLBACK_PROFILE), city: activeLoc.name, language },
+        profile: { ...(userProfile || DEFAULT_USER_PROFILE), city: activeLoc.name, language },
         latitude: activeLoc.lat,
         longitude: activeLoc.lon,
       })
       setItems(res)
     } catch (e) {
-      setError((e as Error).message || 'Could not load indoor recommendations.')
+      setError(toUserErrorMessage(e, 'Could not load indoor recommendations.'))
     } finally {
       setLoading(false)
     }
   }, [userProfile, activeLoc.lat, activeLoc.lon, activeLoc.name, language])
 
   useEffect(() => {
-    loadRecommendations()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) return loadRecommendations()
+      return undefined
+    })
+    return () => {
+      active = false
+    }
   }, [loadRecommendations])
 
   const byCategory = (cat: IndoorRecommendation['category']) =>
@@ -67,11 +60,15 @@ export default function IndoorAdvisorPage() {
               Indoor Air Quality Advisor
             </CardTitle>
             <CardDescription className="mt-1">
-              Practical indoor strategies for <strong>{activeLoc.name}</strong> grouped by budget tier.
+              Practical indoor strategies for <strong>{activeLoc.name}</strong> grouped by budget
+              tier.
             </CardDescription>
           </div>
           <Button onClick={loadRecommendations} disabled={loading} variant="outline">
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw
+              className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             Refresh Advice
           </Button>
         </CardHeader>
@@ -81,7 +78,9 @@ export default function IndoorAdvisorPage() {
       <div className="rounded-lg border border-amber-500/40 bg-amber-50 dark:bg-amber-950/20 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
         <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
         <p>
-          <strong>Safety &amp; Measurement Note:</strong> Outdoor AQI estimates do not measure actual indoor air quality. Avoid ozone-generating air cleaners and unverified DIY electrical equipment, as indoor ozone irritates lungs.
+          <strong>Safety &amp; Measurement Note:</strong> Outdoor AQI estimates do not measure
+          actual indoor air quality. Avoid ozone-generating air cleaners and unverified DIY
+          electrical equipment, as indoor ozone irritates lungs.
         </p>
       </div>
 
@@ -109,14 +108,17 @@ export default function IndoorAdvisorPage() {
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="no_cost">No-Cost ({byCategory('no_cost').length})</TabsTrigger>
             <TabsTrigger value="low_cost">Low-Cost ({byCategory('low_cost').length})</TabsTrigger>
-            <TabsTrigger value="equipment">Equipment ({byCategory('equipment').length})</TabsTrigger>
+            <TabsTrigger value="equipment">
+              Equipment ({byCategory('equipment').length})
+            </TabsTrigger>
           </TabsList>
 
           {(['no_cost', 'low_cost', 'equipment'] as const).map((cat) => (
             <TabsContent key={cat} value={cat} className="pt-4">
               {byCategory(cat).length === 0 ? (
                 <p className="text-sm text-muted-foreground py-8 text-center border border-dashed rounded-lg">
-                  No recommendations in this tier right now. Try refreshing or adjusting your budget preference in Profile.
+                  No recommendations in this tier right now. Try refreshing or adjusting your budget
+                  preference in Profile.
                 </p>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">

@@ -8,12 +8,18 @@ from urllib.parse import urlparse
 
 from fastapi import HTTPException, status
 
+from app.core.constants import (
+    MAX_QUERY_CHARS,
+    MAX_SYSTEM_CONTEXT_CHARS,
+    MAX_USER_MESSAGE_CHARS,
+)
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-_MAX_USER_MESSAGE_CHARS = 2000
-_MAX_SYSTEM_CONTEXT_CHARS = 8000
+_MAX_USER_MESSAGE_CHARS = MAX_USER_MESSAGE_CHARS
+_MAX_SYSTEM_CONTEXT_CHARS = MAX_SYSTEM_CONTEXT_CHARS
 
 # Patterns that look like prompt-injection attempts
 _INJECTION_PATTERNS: list[re.Pattern[str]] = [
@@ -82,7 +88,7 @@ def sanitize_system_context(text: str) -> str:
     return cleaned
 
 
-def sanitize_query(query: str, max_len: int = 200) -> str:
+def sanitize_query(query: str, max_len: int = MAX_QUERY_CHARS) -> str:
     """Clean a short query string (e.g. location search)."""
     if not isinstance(query, str):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query must be a string.")
@@ -101,12 +107,12 @@ def validate_coordinates(lat: float, lon: float) -> tuple[float, float]:
     """Raise 422 if coordinates are out of range."""
     if not (-90.0 <= lat <= 90.0):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Latitude must be between -90 and 90, got {lat}.",
         )
     if not (-180.0 <= lon <= 180.0):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Longitude must be between -180 and 180, got {lon}.",
         )
     return lat, lon

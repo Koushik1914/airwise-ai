@@ -8,14 +8,25 @@ from typing import Any
 from cachetools import TTLCache
 
 from app.core.config import settings
+from app.core.constants import (
+    DEFAULT_CACHE_MAX_SIZE,
+    GEOCODING_CACHE_MAX_SIZE,
+    GEOCODING_CACHE_TTL_SECONDS,
+)
 
 _lock = threading.Lock()
 
-# Main cache: 1 000 entries, TTL from config
-_cache: TTLCache = TTLCache(maxsize=1000, ttl=settings.CACHE_TTL_SECONDS)
+# Main cache: bounded entries, TTL from config
+_cache: TTLCache[str, Any] = TTLCache(
+    maxsize=DEFAULT_CACHE_MAX_SIZE,
+    ttl=settings.CACHE_TTL_SECONDS,
+)
 
-# Longer-lived cache for geocoding results (1 hour)
-_geo_cache: TTLCache = TTLCache(maxsize=500, ttl=3600)
+# Longer-lived cache for geocoding results
+_geo_cache: TTLCache[str, Any] = TTLCache(
+    maxsize=GEOCODING_CACHE_MAX_SIZE,
+    ttl=GEOCODING_CACHE_TTL_SECONDS,
+)
 
 
 # ---------------------------------------------------------------------------

@@ -5,8 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useApp } from '@/contexts/AppContext'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useApp } from '@/hooks/useApp'
 import type { AgeGroup, BudgetPreference, Language, TransportMode, UserProfile } from '@/types'
 
 const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
@@ -92,7 +98,8 @@ export default function ProfilePage() {
             Family &amp; Lifestyle Preferences
           </CardTitle>
           <CardDescription>
-            Customize your household context so Gemini tailors schedules, indoor hacks, and commute options. All optional fields can be skipped.
+            Customize your household context so Gemini tailors schedules, indoor hacks, and commute
+            options. All optional fields can be skipped.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -117,14 +124,21 @@ export default function ProfilePage() {
                   min={1}
                   max={20}
                   value={form.household_size}
-                  onChange={(e) => setForm({ ...form, household_size: Math.min(20, Math.max(1, Number(e.target.value))) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      household_size: Math.min(20, Math.max(1, Number(e.target.value))),
+                    })
+                  }
                 />
               </div>
             </div>
 
             {/* Age Groups */}
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-foreground">Household Age Groups (Optional)</legend>
+              <legend className="text-sm font-medium text-foreground">
+                Household Age Groups (Optional)
+              </legend>
               <div className="flex flex-wrap gap-2">
                 {AGE_GROUPS.map((ag) => {
                   const active = form.age_groups.includes(ag.value)
@@ -150,7 +164,9 @@ export default function ProfilePage() {
             {/* Sensitivity toggles */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                <Label htmlFor="has-children" className="cursor-pointer">Children in household</Label>
+                <Label htmlFor="has-children" className="cursor-pointer">
+                  Children in household
+                </Label>
                 <Switch
                   id="has-children"
                   checked={form.has_children}
@@ -158,7 +174,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                <Label htmlFor="has-elderly" className="cursor-pointer">Elderly members in household</Label>
+                <Label htmlFor="has-elderly" className="cursor-pointer">
+                  Elderly members in household
+                </Label>
                 <Switch
                   id="has-elderly"
                   checked={form.has_elderly}
@@ -166,7 +184,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                <Label htmlFor="resp-sens" className="cursor-pointer">Respiratory sensitivity preference</Label>
+                <Label htmlFor="resp-sens" className="cursor-pointer">
+                  Respiratory sensitivity preference
+                </Label>
                 <Switch
                   id="resp-sens"
                   checked={form.respiratory_sensitivity}
@@ -174,7 +194,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                <Label htmlFor="has-purifier" className="cursor-pointer">HEPA air purifier at home</Label>
+                <Label htmlFor="has-purifier" className="cursor-pointer">
+                  HEPA air purifier at home
+                </Label>
                 <Switch
                   id="has-purifier"
                   checked={form.has_air_purifier}
@@ -182,7 +204,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
-                <Label htmlFor="outdoor-ex" className="cursor-pointer">Regular outdoor exercise</Label>
+                <Label htmlFor="outdoor-ex" className="cursor-pointer">
+                  Regular outdoor exercise
+                </Label>
                 <Switch
                   id="outdoor-ex"
                   checked={form.outdoor_exercise}
@@ -201,7 +225,12 @@ export default function ProfilePage() {
                   min={0}
                   max={23}
                   value={form.work_start_hour ?? ''}
-                  onChange={(e) => setForm({ ...form, work_start_hour: e.target.value ? Number(e.target.value) : undefined })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      work_start_hour: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
                 />
               </div>
               <div className="space-y-1.5">
@@ -212,7 +241,12 @@ export default function ProfilePage() {
                   min={0}
                   max={23}
                   value={form.work_end_hour ?? ''}
-                  onChange={(e) => setForm({ ...form, work_end_hour: e.target.value ? Number(e.target.value) : undefined })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      work_end_hour: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
                 />
               </div>
               <div className="space-y-1.5">
@@ -223,7 +257,12 @@ export default function ProfilePage() {
                   min={0}
                   max={200}
                   value={form.commute_distance_km ?? ''}
-                  onChange={(e) => setForm({ ...form, commute_distance_km: e.target.value ? Number(e.target.value) : undefined })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      commute_distance_km: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
                 />
               </div>
             </div>
@@ -236,7 +275,9 @@ export default function ProfilePage() {
                   value={form.transport_mode}
                   onValueChange={(v) => setForm({ ...form, transport_mode: v as TransportMode })}
                 >
-                  <SelectTrigger aria-label="Primary transport mode"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Primary transport mode">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="petrol_car">Petrol Car</SelectItem>
                     <SelectItem value="diesel_car">Diesel Car</SelectItem>
@@ -256,9 +297,13 @@ export default function ProfilePage() {
                 <Label>Indoor Cooking Frequency</Label>
                 <Select
                   value={form.indoor_cooking}
-                  onValueChange={(v) => setForm({ ...form, indoor_cooking: v as 'low' | 'moderate' | 'high' })}
+                  onValueChange={(v) =>
+                    setForm({ ...form, indoor_cooking: v as 'low' | 'moderate' | 'high' })
+                  }
                 >
-                  <SelectTrigger aria-label="Indoor cooking frequency"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Indoor cooking frequency">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="low">Low</SelectItem>
                     <SelectItem value="moderate">Moderate</SelectItem>
@@ -271,9 +316,13 @@ export default function ProfilePage() {
                 <Label>Budget Tier</Label>
                 <Select
                   value={form.budget_preference}
-                  onValueChange={(v) => setForm({ ...form, budget_preference: v as BudgetPreference })}
+                  onValueChange={(v) =>
+                    setForm({ ...form, budget_preference: v as BudgetPreference })
+                  }
                 >
-                  <SelectTrigger aria-label="Budget preference"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Budget preference">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="low">Low / Zero-Cost First</SelectItem>
                     <SelectItem value="medium">Moderate</SelectItem>
@@ -288,7 +337,9 @@ export default function ProfilePage() {
                   value={form.language}
                   onValueChange={(v) => setForm({ ...form, language: v as Language })}
                 >
-                  <SelectTrigger aria-label="Preferred language"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Preferred language">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="en">English</SelectItem>
                     <SelectItem value="hi">Hindi (हिन्दी)</SelectItem>
@@ -301,7 +352,9 @@ export default function ProfilePage() {
 
             {/* Sustainability goals */}
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-foreground">Sustainability Goals (Optional)</legend>
+              <legend className="text-sm font-medium text-foreground">
+                Sustainability Goals (Optional)
+              </legend>
               <div className="flex flex-wrap gap-2">
                 {SUSTAINABILITY_GOALS.map((goal) => {
                   const active = form.sustainability_goals.includes(goal)
@@ -325,7 +378,10 @@ export default function ProfilePage() {
             </fieldset>
 
             {savedBanner && (
-              <div role="status" className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/40 p-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+              <div
+                role="status"
+                className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/40 p-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2"
+              >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                 <span>Profile saved locally in your browser.</span>
               </div>
@@ -348,7 +404,8 @@ export default function ProfilePage() {
           <div className="mt-6 pt-4 border-t border-border flex items-start gap-2 text-xs text-muted-foreground">
             <Shield className="w-4 h-4 mt-0.5 text-emerald-600 flex-shrink-0" aria-hidden="true" />
             <span>
-              Privacy-first design: your preferences are stored only in your browser&apos;s local storage, not in an external database, and no personal medical records are collected.
+              Privacy-first design: your preferences are stored only in your browser&apos;s local
+              storage, not in an external database, and no personal medical records are collected.
             </span>
           </div>
         </CardContent>

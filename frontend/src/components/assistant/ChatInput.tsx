@@ -48,7 +48,9 @@ export default function ChatInput({
       </div>
       <div className="flex justify-between text-[11px] text-muted-foreground px-1">
         <span>Grounded in your local AQI &amp; household profile</span>
-        <span>{value.length}/{MAX_CHARS}</span>
+        <span>
+          {value.length}/{MAX_CHARS}
+        </span>
       </div>
     </form>
   )

@@ -12,10 +12,18 @@ interface ChecklistItem {
 }
 
 const DEFAULT_ITEMS: ChecklistItem[] = [
-  { id: 'c1', text: 'Coordinate carpooling with neighbours or colleagues twice a week', completed: false },
+  {
+    id: 'c1',
+    text: 'Coordinate carpooling with neighbours or colleagues twice a week',
+    completed: false,
+  },
   { id: 'c2', text: 'Avoid open burning of dry leaves or household waste', completed: false },
   { id: 'c3', text: 'Adopt no-idling policy at school and apartment gates', completed: false },
-  { id: 'c4', text: 'Share daily AirWise AQI updates in your building WhatsApp group', completed: false },
+  {
+    id: 'c4',
+    text: 'Share daily AirWise AQI updates in your building WhatsApp group',
+    completed: false,
+  },
 ]
 
 const STORAGE_KEY = 'airwise_community_checklist'
@@ -79,11 +87,19 @@ export default function ActionChecklist() {
                 aria-pressed={item.completed}
               >
                 {item.completed ? (
-                  <CheckSquare className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <CheckSquare
+                    className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Square className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <Square
+                    className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0"
+                    aria-hidden="true"
+                  />
                 )}
-                <span className={`text-sm ${item.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                <span
+                  className={`text-sm ${item.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}
+                >
                   {item.text}
                 </span>
               </button>
@@ -112,7 +128,8 @@ export default function ActionChecklist() {
           </Button>
         </form>
         <p className="text-[11px] text-muted-foreground">
-          Saved locally in your browser. AirWise AI never fabricates community participation metrics.
+          Saved locally in your browser. AirWise AI never fabricates community participation
+          metrics.
         </p>
       </CardContent>
     </Card>

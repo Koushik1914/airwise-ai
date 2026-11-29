@@ -18,7 +18,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { getTranslations } from '@/i18n/translations'
 
 const languages = [
@@ -59,7 +59,12 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: SidebarProp
       )}
       aria-label="Sidebar navigation"
     >
-      <div className={cn('flex items-center gap-2.5 p-4 border-b border-border', collapsed && 'justify-center')}>
+      <div
+        className={cn(
+          'flex items-center gap-2.5 p-4 border-b border-border',
+          collapsed && 'justify-center'
+        )}
+      >
         <div className="flex-shrink-0 w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center">
           <Leaf className="w-5 h-5 text-white" aria-hidden="true" />
         </div>
@@ -67,7 +72,9 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: SidebarProp
           <div className="min-w-0">
             <span className="font-bold text-emerald-700 dark:text-emerald-400">AirWise</span>
             <span className="font-bold text-foreground"> AI</span>
-            <p className="text-[10px] text-muted-foreground truncate">Breathe Smarter. Live Cleaner.</p>
+            <p className="text-[10px] text-muted-foreground truncate">
+              Breathe Smarter. Live Cleaner.
+            </p>
           </div>
         )}
       </div>
@@ -99,9 +106,18 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: SidebarProp
         </ul>
       </nav>
 
-      <div className={cn('border-t border-border p-3 space-y-2.5', collapsed && 'flex flex-col items-center')}>
+      <div
+        className={cn(
+          'border-t border-border p-3 space-y-2.5',
+          collapsed && 'flex flex-col items-center'
+        )}
+      >
         {!collapsed && (
-          <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Language selection">
+          <div
+            className="flex items-center gap-1 flex-wrap"
+            role="group"
+            aria-label="Language selection"
+          >
             <Globe className="w-4 h-4 text-muted-foreground mr-1" aria-hidden="true" />
             {languages.map(({ code, label, full }) => (
               <button
@@ -132,7 +148,11 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: SidebarProp
             collapsed && 'justify-center'
           )}
         >
-          {theme === 'light' ? <Moon className="w-4 h-4" aria-hidden="true" /> : <Sun className="w-4 h-4" aria-hidden="true" />}
+          {theme === 'light' ? (
+            <Moon className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Sun className="w-4 h-4" aria-hidden="true" />
+          )}
           {!collapsed && <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>}
         </button>
 

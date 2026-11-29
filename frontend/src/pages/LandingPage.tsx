@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import LocationSearch from '@/components/location/LocationSearch'
-import { useApp } from '@/contexts/AppContext'
+import { useApp } from '@/hooks/useApp'
 import { getTranslations } from '@/i18n/translations'
 
 const FEATURES = [
@@ -57,12 +57,42 @@ const FEATURES = [
 ]
 
 const AQI_SCALE = [
-  { range: '0 – 50', label: 'Good', color: 'bg-green-500', note: 'Minimal or no air pollution risk' },
-  { range: '51 – 100', label: 'Moderate', color: 'bg-yellow-500', note: 'Acceptable; unusually sensitive individuals should monitor' },
-  { range: '101 – 150', label: 'Unhealthy for Sensitive Groups', color: 'bg-orange-500', note: 'Children, elderly & respiratory conditions may feel effects' },
-  { range: '151 – 200', label: 'Unhealthy', color: 'bg-red-500', note: 'Everyone may begin to experience health effects' },
-  { range: '201 – 300', label: 'Very Unhealthy', color: 'bg-purple-600', note: 'Health alert: increased risk of respiratory effects' },
-  { range: '301 – 500+', label: 'Hazardous', color: 'bg-rose-900', note: 'Emergency conditions; avoid outdoor exertion' },
+  {
+    range: '0 – 50',
+    label: 'Good',
+    color: 'bg-green-500',
+    note: 'Minimal or no air pollution risk',
+  },
+  {
+    range: '51 – 100',
+    label: 'Moderate',
+    color: 'bg-yellow-500',
+    note: 'Acceptable; unusually sensitive individuals should monitor',
+  },
+  {
+    range: '101 – 150',
+    label: 'Unhealthy for Sensitive Groups',
+    color: 'bg-orange-500',
+    note: 'Children, elderly & respiratory conditions may feel effects',
+  },
+  {
+    range: '151 – 200',
+    label: 'Unhealthy',
+    color: 'bg-red-500',
+    note: 'Everyone may begin to experience health effects',
+  },
+  {
+    range: '201 – 300',
+    label: 'Very Unhealthy',
+    color: 'bg-purple-600',
+    note: 'Health alert: increased risk of respiratory effects',
+  },
+  {
+    range: '301 – 500+',
+    label: 'Hazardous',
+    color: 'bg-rose-900',
+    note: 'Emergency conditions; avoid outdoor exertion',
+  },
 ]
 
 export default function LandingPage() {
@@ -84,8 +114,9 @@ export default function LandingPage() {
           </h2>
 
           <p className="text-base text-muted-foreground leading-relaxed">
-            Navigate severe winter smog and urban air pollution with real-time environmental intelligence,
-            personalized family routines, low-cost indoor air strategies, and transparent emission savings.
+            Navigate severe winter smog and urban air pollution with real-time environmental
+            intelligence, personalized family routines, low-cost indoor air strategies, and
+            transparent emission savings.
           </p>
 
           <div className="max-w-md pt-1">
@@ -127,7 +158,10 @@ export default function LandingPage() {
 
       <section aria-labelledby="features-heading" className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 id="features-heading" className="text-xl font-bold text-foreground flex items-center gap-2">
+          <h3
+            id="features-heading"
+            className="text-xl font-bold text-foreground flex items-center gap-2"
+          >
             <Leaf className="w-5 h-5 text-emerald-600" aria-hidden="true" />
             Complete Urban Air Quality Toolkit
           </h3>
@@ -159,11 +193,18 @@ export default function LandingPage() {
         </h3>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {AQI_SCALE.map((band) => (
-            <div key={band.range} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3">
-              <span className={`w-3.5 h-3.5 rounded-full mt-1 flex-shrink-0 ${band.color}`} aria-hidden="true" />
+            <div
+              key={band.range}
+              className="flex items-start gap-3 rounded-lg border border-border bg-card p-3"
+            >
+              <span
+                className={`w-3.5 h-3.5 rounded-full mt-1 flex-shrink-0 ${band.color}`}
+                aria-hidden="true"
+              />
               <div>
                 <div className="text-sm font-semibold text-foreground">
-                  {band.label} <span className="text-xs font-normal text-muted-foreground">({band.range})</span>
+                  {band.label}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">({band.range})</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">{band.note}</p>
               </div>
