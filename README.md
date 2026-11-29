@@ -4,9 +4,35 @@
 
 An intelligent, production-ready urban air quality assistant built for **Challenge 6: Urban Air Quality Assistant**. AirWise AI helps families and communities navigate severe winter smog and urban air pollution using live environmental data, deterministic carbon impact modeling, and personalized **Google Gemini** recommendations.
 
+## Chosen Vertical
+
+**[Challenge 6] Urban Air Quality Assistant** — A practical, context-aware GenAI assistant helping urban families (especially children, elderly members, and households with respiratory sensitivities) navigate severe winter smog and urban air pollution.
+
 ## Problem Statement
 
-Urban households—especially families with children, elderly members, and respiratory sensitivities—need clear, trustworthy, localized guidance on *when* to ventilate or step outside, *how* to reduce indoor pollution affordably, and *what* impact cleaner commuting choices have on emissions.
+Urban households need clear, trustworthy, localized guidance on *when* to ventilate or step outside, *how* to reduce indoor pollution affordably, and *what* impact cleaner commuting choices have on emissions—rather than raw, unexplained AQI numbers.
+
+## Approach and Logic
+
+AirWise AI uses a **hybrid deterministic + Generative AI architecture** to combine real environmental data with transparent decision making:
+1. **Live Environmental Grounding:** Location coordinates resolve via Open-Meteo Geocoding and fetch live pollutants (`PM2.5`, `PM10`, `NO2`, `O3`, `CO`, `SO2`), `US AQI (EPA)`, `European AQI`, 24h history, and 24h hourly forecasts from Open-Meteo (with TTL caching).
+2. **Household Context Filtering:** User preferences (household size, children, elderly, respiratory sensitivity, commute mode/distance, indoor cooking frequency, budget tier, and language) are stored locally in `localStorage` and injected into server-side system prompts.
+3. **Deterministic Math Before AI:** All CO2e emission comparisons and tree equivalents are computed deterministically in Python (`backend/app/services/emission_calculator.py`) using UK DEFRA 2024, UITP 2023, IPCC AR6, and USDA factors—Google Gemini never invents numbers or readings.
+4. **Safety & Guardrails:** Prompts prevent medical diagnoses, prohibit claiming outdoor air is "safe" (using "relatively lower-pollution windows" instead), exclude harmful ozone air cleaners, validate structured JSON against Pydantic schemas, and fall back gracefully to rule-based guidance if Gemini is unavailable.
+
+## How the Solution Works
+
+1. **Select Location & Profile:** Search any city or use browser geolocation, and optionally configure your family & commute profile (`Profile` page).
+2. **Inspect Live Air Quality:** View current AQI severity, dominant pollutant, pollutant cards, 24h forecast & historical trend charts (`Dashboard`), and interactive spatial context (`Air Quality Map`).
+3. **Get Personalized AI Guidance:** Ask questions in `English`, `Hindi`, `Telugu`, or `Tamil` (`AI Assistant`), generate a time-slotted `Daily Routine`, explore `No-Cost / Low-Cost / Equipment` strategies (`Indoor Advisor`), calculate commute savings (`Impact Calculator`), and track local initiatives (`Community`).
+
+## Assumptions Made
+
+- **Modeled Outdoor Estimates:** Open-Meteo Copernicus CAMS outputs are gridded modeled estimates rather than physical roadside monitoring station sensors, and outdoor AQI does not directly measure indoor air quality.
+- **Emission Benchmarks:** CO2e savings reflect operational fleet averages (vehicle-km scaled by occupancy for private modes; passenger-km for transit) rather than full manufacturing lifecycle emissions.
+- **No Direct Local AQI Equivalence:** Individual commute CO2e reductions lower greenhouse gases and tailpipe pollution over time but do not equate directly to a proportional, immediate citywide AQI drop.
+- **Privacy-First Local Storage:** Household preferences and community checklists stay in browser `localStorage` without server-side PII databases.
+- **Informational Support Only:** Guidance is non-diagnostic; sensitive groups should consult healthcare professionals for medical decisions.
 
 ## Implemented Features
 
